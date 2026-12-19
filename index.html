@@ -3,350 +3,400 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lufthavnen & Sundhed - Borgerundersøgelse</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121d21" media="(prefers-color-scheme: dark)">
+<title>Lufthavnen & dit helbred - Borgerundersøgelse</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
 <link rel="icon" type="image/x-icon" href="favicon.ico">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <style>
+/* ══════════════════════════════════════════════════════════════
+   Designsystem – rolig, klinisk og læsbar.
+   Variabelnavnene (--navy, --stoj, --amber …) bevares, fordi JS
+   og inline-styles bruger dem; værdierne tilpasser sig dark mode.
+   ══════════════════════════════════════════════════════════════ */
 :root{
-  --navy:#0d1e36;--navy-mid:#1a3660;--navy-light:#2a4f8c;
-  --amber:#c8860a;--amber-light:#fdf6e3;
-  --red:#b03020;--green:#0a8c5a;--emp:#155a2e;--emp-bg:#eafaf1;
-  --bg:#eef1f6;--white:#fff;--text:#0d1e36;--muted:#55637a;--border:#d0d7e3;
-  --stoj:#2a4f8c;--stoj-bg:#eaf1fc;
-  --luft:#b05010;--luft-bg:#fdf0e6;
-  --kronisk:#a03020;--psyko:#4a2a7c;--psyko-bg:#f2eeff;--r:4px;
-  --select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath fill='%235a6880' d='M5 7L0 0h10z'/%3E%3C/svg%3E");
+  color-scheme:light;
+  /* flader og tekst */
+  --bg:#f3f6f7; --white:#ffffff; --surface-2:#f6f9fa;
+  --text:#13252c; --muted:#56686f; --border:#dde5e8; --border-strong:#c5d2d7;
+  /* primær (petrol) */
+  --primary:#0c6b7f; --primary-hover:#095a6b; --primary-soft:#e6f2f4; --primary-line:#bcdbe2; --primary-ink:#0a5263;
+  /* ældre navne – bruges som tekst-/accentfarver */
+  --navy:#0e3f4d; --navy-mid:#0c6b7f; --navy-light:#2b8399;
+  /* kategorier */
+  --stoj:#2f67ad;  --stoj-bg:#ecf2fa;
+  --luft:#a3500f;  --luft-bg:#fbf1e9;
+  --psyko:#6a4c9c; --psyko-bg:#f2eef8;
+  --kronisk:#b0332e; --kronisk-bg:#fbecea;
+  --emp:#287548;   --emp-bg:#e7f4ec;
+  /* status */
+  --red:#b0332e; --green:#1d7f52; --amber:#9a5208; --amber-light:#fdf4e8; --warn-line:#f0d6b5; --warn-ink:#6f3d06;
+  --ok-line:#bfe0cc; --ok-ink:#195c38;
+  /* kroniske grupper (deles med graferne) */
+  --k-kraeft:#7a1f1b; --k-hjerte:#b0332e; --k-luftveje:#2f67ad; --k-oevrige:#5f7078;
+  --r:12px; --r-sm:8px;
+  --shadow:0 1px 2px rgba(17,42,50,.05),0 4px 14px rgba(17,42,50,.04);
+  --select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2356686f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5l5-5'/%3E%3C/svg%3E");
 }
+@media(prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#0b1316; --white:#121d21; --surface-2:#17252a;
+    --text:#e4edf0; --muted:#9aacb3; --border:#233338; --border-strong:#304449;
+    --primary:#1a7c92; --primary-hover:#1f8ca4; --primary-soft:#14303a; --primary-line:#24515d; --primary-ink:#8fd3e2;
+    --navy:#a9d7e3; --navy-mid:#7fc7d9; --navy-light:#7fc7d9;
+    --stoj:#8fb5e8;  --stoj-bg:#14243a;
+    --luft:#eba06a;  --luft-bg:#2a1b0f;
+    --psyko:#bda6e6; --psyko-bg:#211a33;
+    --kronisk:#ec8f88; --kronisk-bg:#2e1716;
+    --emp:#73cf9b;   --emp-bg:#10241a;
+    --red:#ef8f86; --green:#73cf9b; --amber:#e8ad62; --amber-light:#221a0d; --warn-line:#4a3818; --warn-ink:#ecc58f;
+    --ok-line:#22472f; --ok-ink:#8fdcae;
+    --k-kraeft:#f19a92; --k-hjerte:#e0796f; --k-luftveje:#7fa9e3; --k-oevrige:#9fb0b8;
+    --shadow:0 1px 2px rgba(0,0,0,.25);
+    --select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239aacb3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5l5-5'/%3E%3C/svg%3E");
+  }
+}
+
+/* ── Grundlag ─────────────────────────────────────────────── */
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);line-height:1.65;font-size:15px;-webkit-font-smoothing:antialiased}
-header{background:var(--navy);color:white;padding:1.85rem 1.4rem 1.6rem;border-bottom:3px solid var(--amber);position:relative;overflow:hidden}
-header::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:repeating-linear-gradient(90deg,var(--amber) 0 14px,transparent 14px 28px);opacity:.55}
-.h-inner{max-width:920px;margin:0 auto;position:relative}
-.h-label{font-family:'Space Mono',monospace;font-size:.64rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:.85rem;display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
-.h-tag{background:rgba(200,134,10,.16);color:var(--amber);border:1px solid rgba(200,134,10,.45);padding:.2rem .55rem;border-radius:2px;letter-spacing:.14em;font-weight:700}
-header h1{font-family:'Inter',sans-serif;font-size:clamp(1.3rem,2.6vw,1.7rem);font-weight:700;line-height:1.22;margin-bottom:.55rem;letter-spacing:-.012em}
-header p{color:rgba(255,255,255,.72);max-width:600px;font-size:.83rem;line-height:1.7}
-nav.tabs{background:var(--white);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:200;display:flex;justify-content:center}
-nav.tabs button{padding:.9rem 1.8rem;border:none;background:none;cursor:pointer;font-family:'Inter',sans-serif;font-size:.8rem;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s;letter-spacing:.05em;text-transform:uppercase}
-nav.tabs button:hover{color:var(--navy)}
-nav.tabs button.active{color:var(--navy);border-bottom-color:var(--amber);font-weight:600}
-.live-pill{display:inline-flex;align-items:center;gap:.3rem;background:#edfdf7;color:#0a6644;font-size:.6rem;font-weight:700;padding:.1rem .4rem;border-radius:2px;margin-left:.4rem;vertical-align:middle;letter-spacing:.07em}
-.live-dot{width:5px;height:5px;border-radius:50%;background:#0a9c62;animation:blink 2s infinite}
-@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
-main{max-width:920px;margin:0 auto;padding:2rem 1.25rem 4rem}
+html{-webkit-text-size-adjust:100%}
+body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);line-height:1.6;font-size:15.5px;-webkit-font-smoothing:antialiased;font-feature-settings:'cv11','ss03'}
+a{color:var(--primary-ink)}
+strong{font-weight:600}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
+.icon{width:1em;height:1em;vertical-align:-0.14em;flex-shrink:0;display:inline-block;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon-sm{width:.9em;height:.9em}
+.icon-lg{width:1.25em;height:1.25em;vertical-align:-0.22em}
+
+/* ── Header ───────────────────────────────────────────────── */
+header{background:var(--white);border-bottom:1px solid var(--border);padding:clamp(1.6rem,4.5vw,2.8rem) 1.25rem clamp(1.4rem,3.5vw,2.2rem)}
+.h-inner{max-width:960px;margin:0 auto}
+.h-label{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;font-size:.8rem;font-weight:500;color:var(--muted);margin-bottom:.9rem}
+.h-mark{width:30px;height:30px;border-radius:9px;background:var(--primary);color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.h-mark .icon{width:17px;height:17px;stroke-width:2.2}
+.h-tag{font-weight:600;color:var(--primary-ink)}
+.h-sep{color:var(--border-strong)}
+header h1{font-size:clamp(1.55rem,3.6vw,2.15rem);font-weight:700;line-height:1.18;letter-spacing:-.022em;margin-bottom:.6rem;color:var(--text)}
+header p{color:var(--muted);max-width:640px;font-size:clamp(.92rem,1.6vw,1rem);line-height:1.65}
+
+/* ── Faner ────────────────────────────────────────────────── */
+nav.tabs{background:var(--white);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1000;display:flex;justify-content:center;gap:.25rem;padding:0 .75rem}
+nav.tabs button{position:relative;padding:.95rem 1.15rem;border:none;background:none;cursor:pointer;font-family:inherit;font-size:.92rem;font-weight:500;color:var(--muted);transition:color .15s;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;white-space:nowrap}
+nav.tabs button::after{content:'';position:absolute;left:.9rem;right:.9rem;bottom:-1px;height:2px;border-radius:2px;background:transparent;transition:background .15s}
+nav.tabs button:hover{color:var(--text)}
+nav.tabs button.active{color:var(--primary-ink);font-weight:600}
+nav.tabs button.active::after{background:var(--primary)}
+.live-pill{display:inline-flex;align-items:center;gap:.3rem;background:var(--emp-bg);color:var(--emp);font-size:.68rem;font-weight:600;padding:.12rem .45rem;border-radius:999px;margin-left:0;line-height:1.3}
+.live-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* ── Layout ───────────────────────────────────────────────── */
+main{max-width:960px;margin:0 auto;padding:clamp(1.25rem,3.5vw,2.25rem) clamp(.85rem,3vw,1.25rem) 4rem}
 .tab-content{display:none}
 .tab-content.active{display:block;animation:fadeIn .25s ease both}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:1.6rem;margin-bottom:1rem}
-.card-title{font-family:'Inter',sans-serif;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy);margin-bottom:1rem;padding-bottom:.65rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
-.card-title small{font-family:'Inter',sans-serif;font-size:.71rem;color:var(--muted);font-weight:400;margin-left:auto;letter-spacing:.02em}
-.sym-card{border-radius:var(--r);margin-bottom:1rem;overflow:hidden;border:1px solid var(--border)}
-.sym-card-header{padding:.9rem 1.4rem;display:flex;align-items:center;gap:.75rem}
-.sym-card-icon{width:3px;height:2rem;border-radius:1px;flex-shrink:0}
-.sym-card-title{font-family:'Inter',sans-serif;font-size:.92rem;font-weight:700;margin-bottom:.1rem;letter-spacing:.01em}
-.sym-card-desc{font-size:.77rem;opacity:.72;line-height:1.45}
-.sym-card-body{background:var(--white);padding:1.1rem 1.4rem}
-.sym-card.stoj .sym-card-header{background:var(--stoj-bg);border-bottom:1px solid #c7d8f7;color:var(--stoj)}
-.sym-card.stoj .sym-card-icon{background:var(--stoj)}
-.sym-card.luft .sym-card-header{background:var(--luft-bg);border-bottom:1px solid #f0ccaa;color:var(--luft)}
-.sym-card.luft .sym-card-icon{background:var(--luft)}
-.sym-card.psyko .sym-card-header{background:var(--psyko-bg);border-bottom:1px solid #d0b8f0;color:var(--psyko)}
-.sym-card.psyko .sym-card-icon{background:var(--psyko)}
-.sym-card.emp .sym-card-header{background:var(--emp-bg);border-bottom:1px solid #9fd8b8;color:var(--emp)}
-.sym-card.emp .sym-card-icon{background:var(--emp)}
-.sym-card.kronisk .sym-card-header{background:#fde8e8;border-bottom:1px solid #f0b8b8;color:var(--kronisk)}
-.sym-card.kronisk .sym-card-icon{background:var(--kronisk)}
-.form-group{margin-bottom:1rem}
-.form-group label{display:block;font-size:.74rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:.35rem}
-.req{color:var(--amber);margin-left:2px}
-select,input[type=text]{width:100%;padding:.58rem .8rem;border:1px solid var(--border);border-radius:var(--r);font-family:'Inter',sans-serif;font-size:.88rem;color:var(--text);background:var(--white);outline:none;transition:border-color .15s}
-
-select{appearance:none;background-image:var(--select-arrow);background-repeat:no-repeat;background-position:right .8rem center;padding-right:2rem}
-input[type=text]{background-image:none}
-select:focus,input:focus{border-color:var(--navy-light)}
-#map-picker{height:300px;border-radius:var(--r);border:1px solid var(--border);overflow:hidden;margin-bottom:.75rem}
-#map-feedback{font-size:.83rem;color:var(--muted);min-height:1.8rem;padding:.35rem 0}
-#map-feedback.ok{color:var(--navy);font-weight:500}
-#map-feedback.error{background:#fdf0ee;color:var(--red);border:1px solid #f0b8b0;border-radius:var(--r);padding:.65rem .85rem;font-size:.82rem;line-height:1.55;font-weight:500}
-#map-feedback.employee-notice{background:var(--emp-bg);color:var(--emp);border:1px solid #9fd8b8;border-radius:var(--r);padding:.65rem .85rem;font-size:.82rem;line-height:1.55}
-.map-hint{font-size:.78rem;color:var(--muted);margin-bottom:.55rem;line-height:1.6}
-.sym-section{margin-bottom:1rem}
-.sym-header{display:inline-flex;align-items:center;gap:.4rem;font-size:.64rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:.22rem .55rem;border-radius:2px;margin-bottom:.3rem}
-.sym-stoj{background:#dce8fc;color:var(--stoj)}
-.sym-luft{background:#fde5cc;color:var(--luft)}
-.sym-kronisk{background:#fde8e8;color:var(--kronisk)}
-.sym-psyko{background:#ecdffe;color:var(--psyko)}
-.sym-emp{background:#c4ecd4;color:var(--emp)}
-.chk{display:flex;align-items:flex-start;gap:.6rem;padding:.33rem .6rem;border-radius:var(--r);cursor:pointer;transition:background .1s}
-.chk:hover{background:#f5f4f0}
-.chk input[type=checkbox]{width:14px;height:14px;margin-top:4px;cursor:pointer;accent-color:var(--navy-mid);flex-shrink:0}
-.chk span{font-size:.86rem;line-height:1.5}
-.annoyance-block{margin:1rem 0;padding:1rem 1.1rem;background:#f0f4fa;border:1px solid #c8d5ea;border-radius:var(--r);transition:border-color .2s,background .2s}
-.annoyance-block.untouched{border-color:#7aaae0;background:#eef4fc}
-.sev-required-hint{font-size:.72rem;color:#2a6aad;font-weight:600;margin-top:.45rem;display:flex;align-items:center;gap:.3rem}
-.annoyance-block:not(.untouched) .sev-required-hint{display:none}
-.annoyance-label{font-size:.82rem;font-weight:600;color:var(--navy);margin-bottom:.6rem;line-height:1.45}
-.annoyance-label em{font-style:normal}
-.sev-row{display:flex;align-items:center;gap:.6rem}
-.sev-row input[type=range]{flex:1;accent-color:var(--navy);height:4px}
-.sev-anchor{font-family:'Inter',sans-serif;font-size:.75rem;color:var(--muted);min-width:1rem;text-align:center}
-.sev-val{font-family:'Inter',sans-serif;font-size:1.05rem;font-weight:700;color:var(--navy);min-width:2.2rem;text-align:center;background:white;border:1px solid var(--border);border-radius:var(--r);padding:.1rem .35rem;font-variant-numeric:tabular-nums}
-.custom-sym-area{margin-top:.75rem;border-top:1px dashed var(--border);padding-top:.7rem}
-.custom-sym-label{font-size:.65rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:.35rem}
-.custom-sym-row{display:flex;gap:.5rem;align-items:center}
-.custom-sym-row input{flex:1;font-size:.85rem}
-.custom-sym-row button{padding:.48rem .85rem;background:var(--navy);color:white;border:none;border-radius:var(--r);font-size:.75rem;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;letter-spacing:.05em;text-transform:uppercase}
-.custom-sym-row button:hover{background:var(--navy-mid)}
-.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem;min-height:0}
-.chip{display:inline-flex;align-items:center;gap:.35rem;background:#eef2fc;color:var(--navy-mid);font-size:.79rem;padding:.2rem .6rem;border-radius:2px;font-weight:500}
-.chip button{background:none;border:none;cursor:pointer;color:var(--muted);font-size:.88rem;padding:0;line-height:1}
-.btn-primary{background:var(--navy);color:white;border:none;padding:.9rem 2rem;border-radius:var(--r);font-family:'Inter',sans-serif;font-size:.82rem;font-weight:700;cursor:pointer;width:100%;letter-spacing:.08em;text-transform:uppercase;transition:background .15s}
-.btn-primary:hover{background:var(--navy-mid)}
-.btn-primary:disabled{background:var(--muted);cursor:not-allowed}
-.notice{padding:.85rem 1.1rem;border-radius:var(--r);font-size:.85rem;margin-bottom:1rem}
-.notice-warn{background:var(--amber-light);border-left:3px solid var(--amber);color:#5a3a00}
-.notice-success{background:#edfdf7;border-left:3px solid #0a9c62;color:#064d32}
-.stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:.7rem;margin-bottom:1rem}
-.stat-box{padding:.9rem 1rem;border-radius:var(--r);color:white;border-top:2px solid transparent}
-.s0{background:var(--navy);border-color:var(--amber)}
-.s1{background:var(--stoj);border-color:#7ab2f7}
-.s2{background:var(--luft);border-color:#f5b87a}
-.s3{background:var(--kronisk);border-color:#f5a0a0}
-.s4{background:var(--emp);border-color:#6fcf97}
-.stat-num{font-family:'Inter',sans-serif;font-size:1.5rem;font-weight:700;line-height:1;margin-bottom:.2rem;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
-.stat-lbl{font-size:.63rem;opacity:.82;letter-spacing:.04em;text-transform:uppercase}
-#map-results{height:380px;border-radius:var(--r);border:1px solid var(--border);overflow:hidden}
-.chart-wrap{position:relative}.chart-wrap canvas{width:100%!important}
+.card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:clamp(1.1rem,3vw,1.75rem);margin-bottom:1rem;box-shadow:var(--shadow)}
+.card-title{font-size:1.08rem;font-weight:650;letter-spacing:-.01em;line-height:1.35;color:var(--text);margin-bottom:.9rem;display:flex;align-items:center;gap:.4rem .6rem;flex-wrap:wrap}
+.card-title small{font-size:.78rem;color:var(--muted);font-weight:400;margin-left:auto}
+.card-emph{border-color:var(--primary-line);box-shadow:0 0 0 3px var(--primary-soft)}
+.card-alert{border-color:var(--kronisk);border-width:1.5px}
+.card-alert .card-title{color:var(--kronisk)}
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem}
-.chart-sub{font-size:.79rem;color:var(--muted);margin-bottom:.85rem;line-height:1.6}
-.leg-row{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;margin-bottom:.85rem;font-size:.77rem;color:var(--muted)}
-.leg{display:flex;align-items:center;gap:.35rem}
-.leg-dot{width:9px;height:9px;border-radius:2px;flex-shrink:0}
-.analysis-badge{display:inline-flex;align-items:center;font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;background:#eef3fc;color:var(--navy-light);border:1px solid #c0d0f0;padding:.1rem .45rem;border-radius:2px}
-.emp-badge{background:var(--emp-bg);color:var(--emp);border-color:#9fd8b8}
-.about-body p{color:var(--muted);font-size:.87rem;margin-bottom:.9rem;line-height:1.75}
+.two-col > .card{margin-bottom:0}
+.chart-sub{font-size:.88rem;color:var(--muted);margin-bottom:1rem;line-height:1.6}
+.chart-wrap{position:relative}.chart-wrap canvas{width:100%!important}
+footer{text-align:center;padding:1.75rem 1.25rem;color:var(--muted);font-size:.8rem;border-top:1px solid var(--border);background:var(--white);line-height:1.7}
+footer a{color:var(--primary-ink)}
+
+/* ── Introduktion ─────────────────────────────────────────── */
+.intro p{font-size:.95rem;line-height:1.7;margin-bottom:.95rem}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:1.1rem 0}
+.fact{display:flex;gap:.7rem;align-items:flex-start;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:.8rem .9rem}
+.fact .icon{color:var(--primary);width:1.15rem;height:1.15rem;margin-top:.1rem}
+.fact-k{font-size:.78rem;color:var(--muted);line-height:1.3}
+.fact-v{font-size:.92rem;font-weight:600;color:var(--text);line-height:1.35}
+.callout{background:var(--primary-soft);border:1px solid var(--primary-line);border-radius:10px;padding:.9rem 1.05rem;font-size:.9rem;line-height:1.65;color:var(--text)}
+.consent{margin-top:.8rem;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:1rem 1.1rem;font-size:.87rem;line-height:1.65;color:var(--text)}
+.consent-h{display:flex;align-items:center;gap:.5rem;font-weight:650;margin-bottom:.25rem}
+.consent-h .icon{color:var(--primary)}
+.consent ul{margin:.55rem 0 .1rem 1.15rem;padding:0}
+.consent li{margin-top:.35rem}
+.consent li::marker{color:var(--muted)}
+
+/* ── Formular ─────────────────────────────────────────────── */
+.form-group{margin-bottom:1.05rem}
+.form-group label{display:block;font-size:.9rem;font-weight:600;color:var(--text);margin-bottom:.4rem;line-height:1.4}
+.req{color:var(--red);margin-left:2px;font-weight:600}
+select,input[type=text]{width:100%;min-height:44px;padding:.6rem .85rem;border:1px solid var(--border-strong);border-radius:var(--r-sm);font-family:inherit;font-size:.95rem;color:var(--text);background-color:var(--white);outline:none;transition:border-color .15s,box-shadow .15s}
+select{appearance:none;-webkit-appearance:none;background-image:var(--select-arrow);background-repeat:no-repeat;background-position:right .9rem center;padding-right:2.4rem;cursor:pointer}
+input[type=text]{background-image:none}
+select:hover,input[type=text]:hover{border-color:var(--muted)}
+select:focus,input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+#f-years-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem!important}
+.hint{font-size:.84rem;color:var(--muted);line-height:1.6;margin-bottom:1.05rem;display:flex;align-items:flex-start;gap:.5rem;background:var(--surface-2);border-radius:var(--r-sm);padding:.7rem .85rem}
+.hint .icon{margin-top:.2em;color:var(--primary)}
+.hint strong{color:var(--text)}
+
+/* Kort-vælger */
+#map-picker{height:360px;border-radius:10px;border:1px solid var(--border);overflow:hidden;margin-bottom:.8rem}
+#map-feedback{font-size:.9rem;color:var(--muted);min-height:1.8rem;padding:.35rem 0;display:flex;align-items:center;gap:.45rem}
+#map-feedback.ok{color:var(--text);font-weight:500;background:var(--primary-soft);border:1px solid var(--primary-line);border-radius:var(--r-sm);padding:.65rem .9rem}
+#map-feedback.error{background:var(--kronisk-bg);color:var(--kronisk);border:1px solid var(--kronisk);border-radius:var(--r-sm);padding:.65rem .9rem;line-height:1.55;font-weight:500;display:block}
+#map-feedback.employee-notice{background:var(--emp-bg);color:var(--emp);border:1px solid var(--ok-line);border-radius:var(--r-sm);padding:.65rem .9rem;line-height:1.55;display:block}
+.map-hint{font-size:.9rem;color:var(--muted);margin-bottom:.8rem;line-height:1.6}
+.dir-label{font-size:11px;font-weight:600;color:#0e3f4d;text-align:center;background:rgba(255,255,255,.9);padding:1px 5px;border-radius:5px;pointer-events:none;white-space:nowrap;font-family:'Inter',sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+
+/* Symptomkort */
+.sym-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);margin-bottom:1rem;overflow:hidden;box-shadow:var(--shadow)}
+.sym-card-header{padding:clamp(1rem,2.6vw,1.3rem) clamp(1.1rem,3vw,1.75rem);display:flex;align-items:flex-start;gap:.9rem;border-bottom:1px solid var(--border)}
+.sym-card-icon{position:relative;width:40px;height:40px;border-radius:11px;flex-shrink:0;background:var(--surface-2)}
+.sym-card-icon::after{content:'';position:absolute;inset:9px;background:currentColor;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
+.sym-card-title{font-size:1.05rem;font-weight:650;letter-spacing:-.01em;line-height:1.35;color:var(--text);margin-bottom:.15rem}
+.sym-card-desc{font-size:.88rem;color:var(--muted);line-height:1.5}
+.sym-card-body{padding:clamp(.8rem,2.4vw,1.15rem) clamp(.75rem,2.6vw,1.5rem) clamp(1rem,2.6vw,1.4rem)}
+.sym-card.stoj    .sym-card-icon{background:var(--stoj-bg);color:var(--stoj);--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5 6 9H2v6h4l5 4V5z'/%3E%3Cpath d='M15.5 8.5a5 5 0 0 1 0 7'/%3E%3Cpath d='M19 5a10 10 0 0 1 0 14'/%3E%3C/svg%3E")}
+.sym-card.luft    .sym-card-icon{background:var(--luft-bg);color:var(--luft);--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.6 4.6A2 2 0 1 1 11 8H2'/%3E%3Cpath d='M12.6 19.4A2 2 0 1 0 14 16H2'/%3E%3Cpath d='M17.7 7.7A2.5 2.5 0 1 1 19.5 12H2'/%3E%3C/svg%3E")}
+.sym-card.psyko   .sym-card-icon{background:var(--psyko-bg);color:var(--psyko);--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8z'/%3E%3C/svg%3E")}
+.sym-card.kronisk .sym-card-icon,.sym-card.emp .sym-card-icon{background:var(--kronisk-bg);color:var(--kronisk);--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 12 18 12 15 21 9 3 6 12 2 12'/%3E%3C/svg%3E")}
+.sym-card.emp .sym-card-icon{background:var(--emp-bg);color:var(--emp)}
+.sym-section{margin-bottom:1.1rem}
+.sym-header{display:inline-flex;align-items:center;gap:.4rem;font-size:.8rem;font-weight:600;padding:.25rem .65rem;border-radius:999px;margin:.2rem 0 .35rem}
+.sym-stoj{background:var(--stoj-bg);color:var(--stoj)}
+.sym-luft{background:var(--luft-bg);color:var(--luft)}
+.sym-kronisk{background:var(--kronisk-bg);color:var(--kronisk)}
+.sym-psyko{background:var(--psyko-bg);color:var(--psyko)}
+.sym-emp{background:var(--emp-bg);color:var(--emp)}
+.sub-hdr{font-size:.8rem;font-weight:600;letter-spacing:.01em;padding:.5rem .6rem .3rem;margin:.35rem 0 .1rem;color:var(--muted)}
+.gen-subsection{margin-top:.4rem}
+.chk{display:flex;align-items:flex-start;gap:.7rem;padding:.6rem .6rem;min-height:42px;border-radius:var(--r-sm);cursor:pointer;transition:background .1s}
+.chk:hover{background:var(--surface-2)}
+.chk input[type=checkbox]{width:18px;height:18px;margin-top:2px;cursor:pointer;accent-color:var(--primary);flex-shrink:0}
+.chk span{font-size:.95rem;line-height:1.45}
+.chk:has(input:checked){background:var(--primary-soft)}
+
+/* Alvorligheds-skyder */
+.annoyance-block{margin:1.1rem 0;padding:1rem 1.1rem;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;transition:border-color .2s,background .2s}
+.annoyance-block.untouched{border-color:var(--primary-line);background:var(--primary-soft)}
+.sev-required-hint{font-size:.82rem;color:var(--primary-ink);font-weight:500;margin-top:.5rem;display:flex;align-items:center;gap:.3rem}
+.annoyance-block:not(.untouched) .sev-required-hint{display:none}
+.annoyance-label{font-size:.93rem;font-weight:600;color:var(--text);margin-bottom:.7rem;line-height:1.45}
+.annoyance-label em{font-style:normal}
+.sev-row{display:flex;align-items:center;gap:.7rem}
+.sev-anchor{font-size:.82rem;color:var(--muted);min-width:1rem;text-align:center;font-variant-numeric:tabular-nums}
+.sev-val{font-size:1.05rem;font-weight:700;color:var(--text);min-width:2.6rem;text-align:center;background:var(--white);border:1px solid var(--border-strong);border-radius:8px;padding:.25rem .4rem;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;-webkit-appearance:none;appearance:none;background:transparent;height:28px;cursor:pointer;min-width:0}
+input[type=range]::-webkit-slider-runnable-track{background:var(--border-strong);height:6px;border-radius:999px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;background:var(--primary);width:22px;height:22px;border-radius:50%;margin-top:-8px;border:3px solid var(--white);box-shadow:0 0 0 1px var(--primary),0 1px 3px rgba(0,0,0,.2)}
+input[type=range]::-moz-range-track{background:var(--border-strong);height:6px;border-radius:999px;border:none}
+input[type=range]::-moz-range-thumb{background:var(--primary);width:16px;height:16px;border-radius:50%;border:3px solid var(--white);box-shadow:0 0 0 1px var(--primary)}
+.annoyance-block.untouched input[type=range]::-webkit-slider-thumb{background:var(--white);box-shadow:0 0 0 2px var(--primary)}
+
+/* Egne symptomer */
+.custom-sym-area{margin-top:1rem;border-top:1px solid var(--border);padding-top:1rem}
+.custom-sym-label{font-size:.88rem;font-weight:500;color:var(--muted);margin-bottom:.5rem;line-height:1.45}
+.custom-sym-row{display:flex;gap:.5rem;align-items:stretch}
+.custom-sym-row input{flex:1;min-width:0}
+.custom-sym-row button{min-height:44px;padding:.5rem 1.1rem;background:var(--white);color:var(--primary-ink);border:1px solid var(--primary-line);border-radius:var(--r-sm);font-family:inherit;font-size:.9rem;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:background .15s}
+.custom-sym-row button:hover{background:var(--primary-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem;min-height:0}
+.chip{display:inline-flex;align-items:center;gap:.2rem;background:var(--primary-soft);color:var(--primary-ink);font-size:.87rem;padding:.15rem .2rem .15rem .75rem;border-radius:999px;font-weight:500;border:1px solid var(--primary-line)}
+.chip button{background:none;border:none;cursor:pointer;color:inherit;font-size:1.05rem;line-height:1;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+.chip button:hover{background:rgba(0,0,0,.08)}
+
+/* Knapper */
+.btn-primary{display:block;background:var(--primary);color:#fff;border:none;min-height:52px;padding:.9rem 2rem;border-radius:10px;font-family:inherit;font-size:1rem;font-weight:600;cursor:pointer;width:100%;transition:background .15s,transform .05s}
+.btn-primary:hover{background:var(--primary-hover)}
+.btn-primary:active{transform:translateY(1px)}
+.btn-primary:disabled{background:var(--muted);cursor:not-allowed}
+.btn-link{display:inline-flex;align-items:center;gap:.5rem;background:var(--primary);color:#fff;padding:.75rem 1.6rem;border-radius:10px;font-weight:600;text-decoration:none;font-size:.95rem}
+.btn-link:hover{background:var(--primary-hover)}
+.btn-secondary{display:inline-flex;align-items:center;gap:.5rem;min-height:40px;background:var(--white);color:var(--primary-ink);border:1px solid var(--primary-line);padding:.5rem 1rem;border-radius:var(--r-sm);font-family:inherit;font-size:.88rem;font-weight:600;cursor:pointer}
+.btn-secondary:hover{background:var(--primary-soft)}
+.submit-note{text-align:center;color:var(--muted);font-size:.85rem;margin-top:.75rem}
+.success-title{font-size:1.4rem;font-weight:700;letter-spacing:-.015em;color:var(--text);margin-bottom:.5rem}
+.success-icon{width:52px;height:52px;border-radius:50%;background:var(--emp-bg);color:var(--emp);display:inline-flex;align-items:center;justify-content:center;margin-bottom:1rem}
+.success-icon .icon{width:26px;height:26px;stroke-width:2.4}
+#err-msg{background:var(--kronisk-bg);border:1px solid var(--kronisk);border-radius:var(--r-sm);padding:.7rem 1rem}
+
+/* Tidslinje-bokse */
+.timeline-box{padding:1rem 1.1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);margin-bottom:1rem}
+.timeline-box:last-child{margin-bottom:0}
+.timeline-h{display:flex;align-items:center;gap:.5rem;font-size:.95rem;font-weight:650;margin-bottom:.8rem;color:var(--text)}
+.timeline-h::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--dot,var(--primary))}
+
+/* ── Notitser ─────────────────────────────────────────────── */
+.notice{padding:.85rem 1.05rem;border-radius:10px;font-size:.9rem;margin-bottom:1rem;line-height:1.6;border:1px solid transparent}
+.notice-warn{background:var(--amber-light);border-color:var(--warn-line);color:var(--warn-ink)}
+.notice-warn a{color:inherit;font-weight:600}
+.notice-success{background:var(--emp-bg);border-color:var(--ok-line);color:var(--ok-ink)}
+
+/* ── Resultater ───────────────────────────────────────────── */
+.stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:.7rem;margin-bottom:1rem}
+.stat-box{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.05rem;box-shadow:var(--shadow);min-width:0}
+.stat-num{font-size:1.75rem;font-weight:700;line-height:1.05;margin-bottom:.35rem;font-variant-numeric:tabular-nums;letter-spacing:-.025em;color:var(--text)}
+.stat-lbl{font-size:.8rem;color:var(--muted);line-height:1.35;display:flex;align-items:flex-start;gap:.4rem}
+.stat-lbl::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--c,var(--primary));flex-shrink:0;margin-top:.33em}
+.s0{--c:var(--primary)}.s1{--c:var(--stoj)}.s2{--c:var(--luft)}.s3{--c:var(--kronisk)}.s4{--c:var(--emp)}
+.results-tools{display:flex;justify-content:flex-end;margin-bottom:1rem}
+#map-results{height:420px;border-radius:10px;border:1px solid var(--border);overflow:hidden}
+.leg-row{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;margin-bottom:.9rem;font-size:.84rem;color:var(--muted)}
+.leg{display:flex;align-items:center;gap:.4rem}
+.leg-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.analysis-badge{display:inline-flex;align-items:center;font-size:.74rem;font-weight:500;letter-spacing:0;background:var(--surface-2);color:var(--muted);border:1px solid var(--border);padding:.12rem .55rem;border-radius:999px;line-height:1.5;white-space:nowrap}
+.badge-alert{background:var(--kronisk-bg);color:var(--kronisk);border-color:transparent}
+.badge-warm{background:var(--luft-bg);color:var(--luft);border-color:transparent}
+.emp-badge{background:var(--emp-bg);color:var(--emp);border-color:transparent}
+.about-body p{color:var(--muted);font-size:.95rem;margin-bottom:.9rem;line-height:1.75}
 .about-body strong{color:var(--text)}
-footer{text-align:center;padding:1.5rem;color:var(--muted);font-size:.73rem;border-top:1px solid var(--border);background:var(--white);letter-spacing:.05em}
-@media(max-width:640px){
-  .stats-row{grid-template-columns:1fr 1fr}
-  .stats-row .s4{grid-column:1/-1}
-  .two-col{grid-template-columns:1fr}
-  nav.tabs button{padding:.75rem .9rem;font-size:.73rem}
-  .intro-cards{grid-template-columns:1fr!important}
-}
-.sci-divider{display:flex;align-items:center;gap:.9rem;margin:1.8rem 0 1rem;color:var(--muted);font-size:.65rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}
-.sci-divider::before,.sci-divider::after{content:'';flex:1;height:1px;background:var(--border)}
-.icon{width:1em;height:1em;vertical-align:-0.14em;flex-shrink:0;display:inline-block;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.icon-sm{width:.85em;height:.85em}
-.icon-lg{width:1.25em;height:1.25em;vertical-align:-0.22em}
-.data-source{display:flex;align-items:flex-start;gap:.55rem;padding:.6rem .85rem;margin:0 0 1rem;background:var(--bg);border:1px solid var(--border);border-left:3px solid var(--navy-light);border-radius:var(--r);font-size:.77rem;color:var(--muted);line-height:1.55}
-.data-source .icon{margin-top:.15em;color:var(--navy-light)}
+.about-body a{color:var(--primary-ink)}
+.sci-divider{display:flex;align-items:center;gap:1rem;margin:2.4rem 0 1.1rem;color:var(--text);font-size:1.15rem;font-weight:700;letter-spacing:-.01em}
+.sci-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.sub-head{font-weight:650;font-size:.95rem;color:var(--text);margin:.4rem 0 .5rem}
+.sub-head-sep{margin-top:1.6rem;border-top:1px solid var(--border);padding-top:1.2rem}
+
+.data-source{display:flex;align-items:flex-start;gap:.6rem;padding:.7rem .9rem;margin:0 0 1rem;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);font-size:.84rem;color:var(--muted);line-height:1.6}
+.data-source .icon{margin-top:.22em;color:var(--primary)}
 .data-source strong{color:var(--text);font-weight:600}
-.data-source .ds-row{margin-top:.18rem}
-.data-source .ds-incl{color:var(--green,#0a8c5a)}
+.data-source .ds-row{display:block;margin-top:.2rem}
+.data-source .ds-incl{color:var(--green)}
 .data-source .ds-excl{color:var(--red)}
 .status{display:inline-flex;align-items:center;gap:.4rem;font-weight:600}
 .status-pos{color:var(--emp)}
 .status-neg{color:var(--kronisk)}
 .status-pending{color:var(--muted)}
 .status-warn{color:var(--amber)}
-.formula-katex{background:var(--bg);padding:.85rem 1rem;border-radius:var(--r);margin-top:.5rem;overflow-x:auto;border:1px solid var(--border)}
+.formula-katex{background:var(--surface-2);padding:.85rem 1rem;border-radius:var(--r-sm);margin-top:.5rem;overflow-x:auto;border:1px solid var(--border)}
 .formula-katex .katex-display{margin:.4em 0}
-.formula-num{font-family:'Space Mono',monospace;font-size:.78rem;color:var(--muted);margin-top:.6rem;line-height:1.7;padding:.55rem .8rem;background:var(--bg);border-radius:var(--r);border:1px solid var(--border);overflow-x:auto;white-space:pre-wrap}
-.dose-table{width:100%;border-collapse:collapse;font-size:.83rem}
-.dose-table th{text-align:left;font-size:.65rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:.4rem .7rem;border-bottom:2px solid var(--border)}
-.dose-table td{padding:.5rem .7rem;border-bottom:1px solid var(--border);font-family:'Inter',sans-serif;font-size:.81rem;vertical-align:top}
+.formula-num{font-family:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace;font-size:.8rem;color:var(--muted);margin-top:.6rem;line-height:1.7;padding:.65rem .85rem;background:var(--surface-2);border-radius:var(--r-sm);border:1px solid var(--border);overflow-x:auto;white-space:pre-wrap}
+.formula{font-size:.84rem;color:var(--muted);line-height:2;background:var(--surface-2);padding:.7rem .9rem;border-radius:var(--r-sm);margin-top:.5rem;white-space:pre-wrap}
+
+.dose-table{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums}
+.dose-table th{text-align:left;font-size:.78rem;font-weight:600;color:var(--muted);padding:.5rem .7rem;border-bottom:1px solid var(--border-strong);vertical-align:bottom}
+.dose-table td{padding:.6rem .7rem;border-bottom:1px solid var(--border);vertical-align:top}
+.dose-table tbody tr:hover td{background:var(--surface-2)}
 .dose-table tr:last-child td{border-bottom:none}
-#dose-tbl,#confounder-body,#chi-tbl{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+#dose-tbl,#confounder-body,#chi-tbl,#unique-sym-body,#mh-body,#years-dist-tbl{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
 #dose-tbl > .dose-table{min-width:360px}
-#confounder-body > .dose-table{min-width:600px}
-#chi-tbl > .dose-table{min-width:340px}
-@media(max-width:640px){
-  .dose-table{font-size:.78rem}
-  .dose-table th,.dose-table td{padding:.4rem .5rem}
-  .dbar{display:none}
-}
-.dzone{font-family:'Inter',sans-serif!important;font-weight:500}
+#confounder-body > .dose-table,#mh-body > .dose-table{min-width:560px}
+#chi-tbl > .dose-table,#unique-sym-body > .dose-table{min-width:420px}
+.dzone{font-weight:500}
 .drate{color:var(--red);font-weight:600}
-.dbar{display:inline-block;height:5px;background:var(--red);border-radius:1px;opacity:.5;vertical-align:middle;margin-left:.4rem}
-.rr-grid,.chi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.85rem;margin-bottom:1rem}
-.rr-box,.chi-box{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:.9rem 1rem;text-align:center}
-.rr-num{font-family:'Inter',sans-serif;font-size:1.4rem;font-weight:700;color:var(--red);line-height:1;margin-bottom:.25rem;font-variant-numeric:tabular-nums}
-.rr-lbl,.chi-lbl{font-size:.63rem;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-.chi-num{font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:400;color:var(--navy);margin-bottom:.2rem;font-variant-numeric:tabular-nums}
-.rr-interp{font-size:.84rem;color:var(--muted);line-height:1.75;padding:.75rem 1rem;background:var(--bg);border-radius:var(--r);border-left:3px solid var(--border)}
-.verdict{padding:.8rem 1rem;border-radius:var(--r);font-size:.84rem;display:flex;align-items:flex-start;gap:.65rem;margin-top:.85rem}
-.verdict-sig{background:#edfdf7;border-left:3px solid #0a9c62;color:#064d32}
-.verdict-ns{background:var(--amber-light);border-left:3px solid var(--amber);color:#5a3a00}
-.concl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.85rem;margin-bottom:1rem}
-.concl-item{padding:.9rem;background:var(--bg);border-radius:var(--r);border:1px solid var(--border)}
-.concl-n{font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:400;color:var(--navy);margin-bottom:.2rem}
-.concl-desc{font-size:.78rem;color:var(--muted);line-height:1.55}
-details summary{cursor:pointer;font-size:.77rem;font-weight:700;color:var(--muted);list-style:none;display:flex;align-items:center;gap:.4rem;padding:.5rem 0;text-transform:uppercase;letter-spacing:.05em}
+.dbar{display:inline-block;height:6px;background:var(--red);border-radius:3px;opacity:.45;vertical-align:middle;margin-left:.45rem}
+
+.rr-grid,.chi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-bottom:1rem}
+.rr-box,.chi-box{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:1rem .9rem;text-align:center;min-width:0}
+.rr-num{font-size:1.5rem;font-weight:700;color:var(--red);line-height:1.1;margin-bottom:.3rem;font-variant-numeric:tabular-nums;letter-spacing:-.02em;overflow-wrap:anywhere}
+.rr-lbl,.chi-lbl{font-size:.78rem;color:var(--muted);font-weight:500;line-height:1.35}
+.chi-num{font-size:1.3rem;font-weight:600;color:var(--text);margin-bottom:.25rem;font-variant-numeric:tabular-nums}
+.rr-interp{font-size:.9rem;color:var(--muted);line-height:1.7;padding:.85rem 1rem;background:var(--surface-2);border-radius:10px;border:1px solid var(--border)}
+.rr-interp strong{color:var(--text)}
+.verdict{padding:.85rem 1rem;border-radius:10px;font-size:.9rem;display:flex;align-items:flex-start;gap:.65rem;margin-top:.9rem;border:1px solid transparent;line-height:1.55}
+.verdict-sig{background:var(--emp-bg);border-color:var(--ok-line);color:var(--ok-ink)}
+.verdict-ns{background:var(--amber-light);border-color:var(--warn-line);color:var(--warn-ink)}
+.concl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-bottom:1rem}
+.concl-item{padding:1rem;background:var(--surface-2);border-radius:10px;border:1px solid var(--border)}
+.concl-n{font-size:1.1rem;font-weight:700;color:var(--primary-ink);margin-bottom:.25rem}
+.concl-desc{font-size:.86rem;color:var(--muted);line-height:1.55}
+
+details summary{cursor:pointer;font-size:.88rem;font-weight:600;color:var(--primary-ink);list-style:none;display:flex;align-items:center;gap:.45rem;padding:.55rem 0}
 details summary::-webkit-details-marker{display:none}
-details[open] summary{color:var(--text)}
-.formula{font-family:'Inter',sans-serif;font-size:.77rem;color:var(--muted);line-height:2;background:var(--bg);padding:.7rem .9rem;border-radius:var(--r);margin-top:.5rem;white-space:pre-wrap}
-@media(max-width:640px){.rr-grid,.chi-grid,.concl-grid{grid-template-columns:repeat(3,1fr);gap:.5rem}
-  .rr-box,.chi-box,.concl-item{padding:.65rem .5rem}
-  .rr-num{font-size:1.1rem}
-  .chi-num{font-size:.95rem}
-  .rr-lbl,.chi-lbl,.concl-desc{font-size:.58rem}
-  .concl-n{font-size:1rem}
-}
+details summary::before{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;margin:0 .15rem 0 .1rem;flex-shrink:0}
+details[open] > summary::before{transform:rotate(45deg)}
+details summary:hover{color:var(--text)}
+details.card > summary{padding:0}
+details.card[open] > summary{margin-bottom:.4rem}
+
 @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-.sub-hdr{font-size:.64rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:.4rem .6rem .25rem;margin:.4rem 0 .15rem;color:var(--muted);border-bottom:1px dashed var(--border)}
-.gen-subsection{margin-top:.35rem}
-.dir-label{font-size:11px;font-weight:700;color:#2a4f8c;text-align:center;background:rgba(255,255,255,.75);padding:1px 4px;border-radius:2px;letter-spacing:.04em;pointer-events:none;white-space:nowrap;font-family:'Inter',sans-serif}
+/* skelet-loaders (inline-styles i HTML bruger lyse farver) */
+[style*="animation:shimmer"]{background:linear-gradient(90deg,var(--surface-2) 25%,var(--border) 50%,var(--surface-2) 75%)!important;background-size:200% 100%!important}
 
+/* ── Forest plot (afsnit 6) ───────────────────────────────── */
+.forest{margin:.2rem 0 1.2rem;font-size:.86rem}
+.forest-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr minmax(118px,150px);gap:.9rem;align-items:center;padding:.42rem 0;border-bottom:1px solid var(--border)}
+.forest-row.forest-axisrow,.forest-row.forest-caption{border-bottom:none;padding:.1rem 0}
+.forest-bold .forest-label{font-weight:650}
+.forest-label{line-height:1.3;color:var(--text)}
+.forest-label small{display:block;color:var(--muted);font-size:.76rem;font-weight:400}
+.forest-track{position:relative;height:22px}
+.forest-ref{position:absolute;top:-6px;bottom:-6px;width:0;border-left:1.5px dashed var(--border-strong)}
+.forest-ci{position:absolute;top:50%;height:2px;background:var(--primary);transform:translateY(-50%);border-radius:2px}
+.forest-ci.clip-l{border-left:0}.forest-ci.clip-r::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid var(--primary);border-right:0}
+.forest-ci.clip-l::before{content:"";position:absolute;left:-1px;top:-4px;border:5px solid transparent;border-right:7px solid var(--primary);border-left:0}
+.forest-pt{position:absolute;top:50%;width:12px;height:12px;background:var(--primary);border:2px solid var(--white);box-shadow:0 0 0 1px var(--primary);transform:translate(-50%,-50%) rotate(45deg)}
+.forest-pt-ref{background:var(--white)}
+.forest-na{position:absolute;inset:0;display:flex;align-items:center;color:var(--muted);font-size:.8rem;font-style:italic}
+.forest-val{font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+.forest-val span{color:var(--muted);font-size:.8rem}
+.forest-axis{position:relative;height:18px;font-size:.74rem;color:var(--muted)}
+.forest-axis span{position:absolute;transform:translateX(-50%)}
+.forest-dir{display:flex;justify-content:space-between;gap:.5rem;font-size:.74rem;color:var(--muted)}
+@media(max-width:560px){
+  .forest-row{grid-template-columns:1fr auto;gap:.2rem .6rem}
+  .forest-label{grid-column:1}.forest-val{grid-column:2;grid-row:1;text-align:right}
+  .forest-track,.forest-axis,.forest-dir{grid-column:1/-1}
+  .forest-axisrow .forest-label,.forest-axisrow .forest-val,.forest-caption .forest-label,.forest-caption .forest-val{display:none}
+}
+/* ── Responsivt ───────────────────────────────────────────── */
+@media(max-width:900px){
+  .stats-row{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:760px){
+  .two-col{grid-template-columns:1fr}
+  .two-col > .card{margin-bottom:0}
+  .concl-grid{grid-template-columns:1fr}
+  .facts{grid-template-columns:1fr}
+  #map-results{height:340px}
+  #map-picker{height:320px}
+}
+@media(max-width:640px){
+  body{font-size:15px}
+  .stats-row{grid-template-columns:1fr 1fr;gap:.55rem}
+  .stats-row .s4{grid-column:1/-1}
+  .stat-num{font-size:1.5rem}
+  nav.tabs{gap:0;padding:0}
+  nav.tabs button{flex:1;padding:.9rem .4rem;font-size:.88rem}
+  nav.tabs button::after{left:.6rem;right:.6rem}
+  #f-years-row{grid-template-columns:1fr!important}
+  .rr-grid,.chi-grid{gap:.45rem}
+  .rr-box,.chi-box{padding:.75rem .4rem}
+  .rr-num{font-size:1.15rem}
+  .chi-num{font-size:1.05rem}
+  .rr-lbl,.chi-lbl{font-size:.7rem}
+  .dose-table{font-size:.83rem}
+  .dose-table th,.dose-table td{padding:.5rem .5rem}
+  .dbar{display:none}
+  .sym-card-icon{width:36px;height:36px;border-radius:10px}
+  .sym-card-icon::after{inset:8px}
+  .chk{padding:.6rem .45rem}
+  .card-title small{margin-left:0;flex-basis:100%}
+  .h-sep{display:none}
+  .h-label{gap:.35rem .6rem}
+  .facts{gap:.45rem;margin:.9rem 0}
+  .fact{padding:.6rem .8rem}
+}
+@media(max-width:380px){
+  .custom-sym-row{flex-direction:column}
+  .custom-sym-row button{width:100%}
+  .sev-val{min-width:2.2rem}
+}
+
+/* ── Dark mode – kun det der ikke dækkes af variablerne ───── */
 @media(prefers-color-scheme:dark){
-  :root{
-    --bg:#0f1623;--white:#1c2740;--text:#e6ecf5;--muted:#8a9bb3;--border:#2d3c58;
-    --amber-light:#0f1623;
-    --stoj-bg:#1f3458;--luft-bg:#3a200a;--psyko-bg:#2a1d4d;--emp-bg:#0f2c1c;
-    --select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath fill='%238a9bb3' d='M5 7L0 0h10z'/%3E%3C/svg%3E");
-  }
-/* ── Navigation ── */
-  nav.tabs{background:var(--white);border-bottom-color:var(--border)}
-  nav.tabs button:hover{color:#e0e8f8}
-  nav.tabs button.active{color:#e0e8f8}
-  .live-pill{background:#0d2a1e;color:#4dd9a0}
-  .live-dot{background:#2dbd82}
-
-  /* ── Intro notice card (inline style needs !important) ── */
-  .intro-notice{background:var(--white)!important;border-left-color:var(--amber)!important}
-
-  /* ── Card titles & general text ── */
-  .card-title{color:var(--text)}
-  .card-title small{color:var(--muted)}
-  .sub-hdr{color:var(--muted);border-bottom-color:var(--border)}
-  .chart-sub{color:var(--muted)}
-  .map-hint{color:var(--muted)}
-  .form-group label{color:var(--muted)}
-  .about-body a{color:#7aaae0}
-
-  /* ── Sym-card headers: lighter text + dark-mode border ── */
-  .sym-card.stoj .sym-card-header{border-bottom-color:#324868;color:#9cc0eb}
-  .sym-card.luft .sym-card-header{border-bottom-color:#5a3a18;color:#eda172}
-  .sym-card.psyko .sym-card-header{border-bottom-color:#3e2a6a;color:#c0a0e8}
-  .sym-card.emp .sym-card-header{border-bottom-color:#1d4530;color:#6cd494}
-  .sym-card.kronisk .sym-card-header{border-bottom-color:#5a2828;color:#e89090}
-
-  /* ── Sym headers (category pills) ── */
-  .sym-stoj{background:#1f3458;color:#9cc0eb}
-  .sym-luft{background:#3a200a;color:#eda172}
-  .sym-kronisk{background:#3a1818;color:#e89090}
-  .sym-psyko{background:#2a1d4d;color:#c0a0e8}
-  .sym-emp{background:#0f2c1c;color:#6cd494}
-
-  /* ── Checkboxes & chips ── */
-  .chk:hover{background:rgba(255,255,255,.06)}
-  .chip{background:#26375a;color:#b8caea}
-
-  /* ── Annoyance/severity block ── */
-  .annoyance-block{background:#15203a;border-color:#324868}
-  .annoyance-block.untouched{background:rgba(122,170,224,.12);border-color:#5a8fc0}
-  .annoyance-label{color:var(--text)}
-  .sev-anchor{color:var(--muted)}
-  .sev-val{background:var(--white);border-color:var(--border);color:var(--text)}
-  .sev-required-hint{color:#7aaae0}
-
-  /* ── Range slider ── */
-  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:18px}
-  input[type=range]::-webkit-slider-runnable-track{background:#2a3d58;height:4px;border-radius:2px}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;background:#7aaae0;width:18px;height:18px;border-radius:50%;margin-top:-7px;cursor:pointer;border:none}
-  input[type=range]::-moz-range-track{background:#2a3d58;height:4px;border-radius:2px;border:none}
-  input[type=range]::-moz-range-thumb{background:#7aaae0;width:18px;height:18px;border-radius:50%;border:none;cursor:pointer}
-
-  /* ── Map feedback ── */
-  #map-feedback.ok{color:var(--text)}
-  #map-feedback.error{background:rgba(176,48,32,.18);border-color:#8a3828}
-  #map-feedback.employee-notice{border-color:#1a4030}
-
-  /* ── Kronisk header (hardcoded bg) ── */
-  .sym-card.kronisk .sym-card-header{background:#3a1818}
-  .sym-card.emp .sym-card-header{border-bottom-color:#1d4530}
-
-  /* ── Timing-card inner colored sub-boxes (avoid blue-on-blue) ── */
-  #timing-card > div[style*="--stoj-bg"]{border-color:#324868!important}
-  #timing-card > div[style*="--luft-bg"]{border-color:#5a3a18!important}
-
-  /* ── Notices ── */
-  .notice-warn{background:#1a1408;border-left-color:var(--amber);color:#d4a040}
-  .notice-success{background:#0a1c12;border-left-color:#0a9c62;color:#4dd9a0}
-  .verdict-ns{background:rgba(200,134,10,.12);border-left-color:var(--amber);color:#d4a040}
-
-  /* ── Stats boxes stay vivid - no change needed ── */
-
-  /* ── Results & analysis elements ── */
-  .rr-box,.chi-box,.concl-item{background:var(--bg);border-color:var(--border)}
-  .rr-lbl,.chi-lbl,.concl-desc{color:var(--muted)}
-  .chi-num{color:var(--text)}
-  .rr-interp{background:var(--bg);border-left-color:var(--border);color:var(--muted)}
-  .formula{background:var(--bg);color:var(--muted)}
-  .verdict-sig{background:#0d2a1e;border-left-color:#0a9c62;color:#4dd9a0}
-
-  /* ── Summary/details ── */
-  details summary{color:var(--muted)}
-  details[open] summary{color:var(--text)}
-
-  /* ── Badges ── */
-  .analysis-badge{background:#1a2a46;color:#7aaae0;border-color:#2a3e60}
-  .emp-badge{background:#0a1c12;color:#4dd9a0;border-color:#1a4030}
-
-  /* ── Misc ── */
-  .dir-label{color:#7aaae0;background:rgba(20,30,50,.85)}
-  code{background:#1e2d4a;color:#a0c0e0;border-radius:3px;padding:.1em .35em;font-size:.87em}
-  footer{background:var(--white);border-top-color:var(--border)}
-  .dose-table th{color:var(--muted);border-bottom-color:var(--border)}
-  .dose-table td{border-bottom-color:var(--border)}
-  /* ── Adfærdspåvirkning badge ── */
-  .badge-adfaerd{background:#1e1408!important;color:#d4a040!important;border-color:#4a3010!important}
-  /* ── Data-source / formulas dark variants ── */
-  .data-source{background:rgba(255,255,255,.025);border-left-color:#7aaae0}
-  .data-source .icon{color:#7aaae0}
-  .data-source .ds-incl{color:#4dd9a0}
-  .data-source .ds-excl{color:#e07878}
-  .formula-katex,.formula-num{background:rgba(0,0,0,.18);border-color:var(--border)}
-  .status-pos{color:#4dd9a0}
-  .status-neg{color:#e07878}
-  .status-warn{color:#e8b850}
-  /* ── OpenStreetMap dark mode: invert + hue-rotate restores natural colours ── */
+  .h-mark{background:var(--primary)}
+  .dir-label{color:#bfe3ec;background:rgba(14,24,28,.88)}
+  code{background:var(--surface-2);color:var(--primary-ink);border-radius:4px;padding:.1em .35em;font-size:.87em}
+  .chip button:hover{background:rgba(255,255,255,.1)}
+  /* OpenStreetMap: invert + hue-rotate giver naturlige farver i mørkt tema */
   .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(0.88) contrast(0.9)}
-  /* keep markers/overlays un-inverted */
   .leaflet-overlay-pane,.leaflet-marker-pane,.leaflet-shadow-pane,.leaflet-popup-pane{filter:invert(1) hue-rotate(180deg)}
-  .sci-divider{color:var(--muted)}
-  .sci-divider::before,.sci-divider::after{background:var(--border)}
-
-  /* ══ Dark-mode kontrastrettelser ══════════════════════════════ */
-  /* Generisk: inline tekstfarver der bruger ikke-tilpassede brand-variabler
-     (navy/stoj/luft/psyko/kronisk/red/emp) er mørk-på-mørk i dark mode.
-     Disse selektorer fanger BÅDE statiske inline-styles i HTML OG de
-     dynamisk indsatte styles fra results.js, og mapper dem til lyse varianter. */
-  [style*="color:var(--navy)"]{color:#8fb4e6!important}
-  [style*="color:var(--navy-mid)"],[style*="color:var(--navy-light)"]{color:#7aaae0!important}
-  [style*="color:var(--stoj)"]{color:#9cc0eb!important}
-  [style*="color:var(--luft)"]{color:#eda172!important}
-  [style*="color:var(--psyko)"]{color:#c0a0e8!important}
-  [style*="color:var(--kronisk)"]{color:#e89090!important}
-  [style*="color:var(--red)"]{color:#ec7c6e!important}
-  [style*="color:var(--emp)"]{color:#6cd494!important}
-  /* Hardkodede lyse bokse / mørk tekst i inline-styles */
-  [style*="color:#7b0000"]{color:#e89090!important;border-bottom-color:#5a2828!important}
-  [style*="background:#fdf0f0"]{background:#3a1818!important;border-color:#5a2828!important}
-  [style*="background:#f5ede0"]{background:#1e1408!important;border-color:#4a3010!important}
-  [style*="background:#fdf8ec"]{background:#1a1408!important;border-color:#4a3a10!important}
-  [style*="color:#5a3a00"]{color:#d8b878!important}
-  [style*="color:#7a3e00"]{color:#d4a040!important}
-  /* Klasser hvis brand-farve ikke var overstyret i dark mode */
-  .rr-num{color:#ff7a66}
-  .drate{color:#ef8074}
-  .concl-n{color:#8fb4e6}
+  .leaflet-control-zoom a,.leaflet-control-attribution{background:var(--white)!important;color:var(--text)!important}
 }
 </style>
 </head>
@@ -365,6 +415,10 @@ details[open] summary{color:var(--text)}
     <symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></symbol>
     <symbol id="i-no-entry" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></symbol>
     <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M9 11V6a3 3 0 0 1 6 0v5"/><path d="M9 11h12l-3 8H6l-3-8h6z"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
     <symbol id="i-plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></symbol>
   </defs>
 </svg>
@@ -372,11 +426,13 @@ details[open] summary{color:var(--text)}
 <header>
   <div class="h-inner">
     <div class="h-label">
+      <span class="h-mark" aria-hidden="true"><svg class="icon"><use href="#i-pulse"/></svg></span>
       <span class="h-tag">Borgerundersøgelse</span>
+      <span class="h-sep">·</span>
       <span>Epidemiologisk studie · Amager / CPH</span>
     </div>
     <h1>Lufthavnen &amp; dit helbred</h1>
-    <p>Hjælp med at dokumentere sammenhængen mellem din afstand til lufthavnen og de symptomer du oplever. Alle svar er anonyme og opdateres i realtid.</p>
+    <p>Hjælp med at kortlægge om der er en sammenhæng mellem afstanden til lufthavnen og helbredsgener - uanset om du oplever symptomer eller ej. Alle svar er anonyme og opdateres i realtid.</p>
   </div>
 </header>
 
@@ -393,44 +449,35 @@ details[open] summary{color:var(--text)}
 
   <div id="notice-done" class="notice notice-warn" style="display:none">
     Du har allerede besvaret undersøgelsen - tak!
-    <a href="#" onclick="showTab('results');return false;" style="color:#5a3a00;font-weight:600"> Se resultater</a>
+    <a href="#" onclick="showTab('results');return false;">Se resultaterne</a>
   </div>
 
   <div id="form-wrap">
 
     <!-- Intro -->
-    <div class="card intro-notice" style="border-left:3px solid var(--amber);background:var(--amber-light)">
-      <div class="card-title" style="border-bottom-color:#e8c870">Inden du svarer - læs dette først</div>
-      <p style="font-size:.88rem;line-height:1.8;margin-bottom:.9rem">
+    <div class="card intro">
+      <div class="card-title">Inden du svarer</div>
+      <p>
         Dette er en <strong>borgerdrevet epidemiologisk undersøgelse,</strong> der undersøger, om der er en sammenhæng mellem nærhed til CPH Lufthavn og de helbredsgener beboere oplever. Spørgeskemaet er udviklet af Jakob Terkelsen, digital designer og fullstack-udvikler, der til dagligt udarbejder digitale løsninger for Aarhus Kommune. Spørgeskemaet er udarbejdet i samarbejde med læge Lise Hornung, cand.scient.san.publ. Enrika L. Østergård samt ph.d. i folkesundhed og epidemiolog Marie Villumsen - og bygger på den samme metode som en lignende undersøgelse ved Prøvestenen, der viste et klart og reproducerbart eksponerings-respons-mønster.
       </p>
-      <p style="font-size:.88rem;line-height:1.8;margin-bottom:.9rem">
+      <p>
         <strong>Sådan fungerer det:</strong> Jo flere, der svarer, jo stærkere bliver evidensen. Dine svar indgår i en statistisk analyse, der ser på om symptomerne er hyppigere og mere alvorlige jo tættere man bor på lufthavnen. Det er præcis det mønster - kaldet en <em>biologisk gradient</em> - der er et af de stærkeste epidemiologiske signaler for ægte årsagssammenhæng.
       </p>
-      <div class="intro-cards" style="display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-bottom:.9rem">
-        <div style="background:var(--white);border-radius:var(--r);padding:.75rem .85rem;border:1px solid #e0c870">
-          <div style="font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin-bottom:.3rem">Tidsforbrug</div>
-          <div style="font-size:.84rem;font-weight:600;color:var(--text)">Ca. 3–5 minutter</div>
-        </div>
-        <div style="background:var(--white);border-radius:var(--r);padding:.75rem .85rem;border:1px solid #e0c870">
-          <div style="font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin-bottom:.3rem">Anonymitet</div>
-          <div style="font-size:.84rem;font-weight:600;color:var(--text)">Zone + retning gemmes</div>
-        </div>
-        <div style="background:var(--white);border-radius:var(--r);padding:.75rem .85rem;border:1px solid #e0c870">
-          <div style="font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin-bottom:.3rem">Præcision</div>
-          <div style="font-size:.84rem;font-weight:600;color:var(--text)">Kun zone + retning gemmes</div>
-        </div>
+      <div class="facts">
+        <div class="fact"><svg class="icon"><use href="#i-clock"/></svg><div><div class="fact-k">Tidsforbrug</div><div class="fact-v">Ca. 3–5 minutter</div></div></div>
+        <div class="fact"><svg class="icon"><use href="#i-lock"/></svg><div><div class="fact-k">Anonymitet</div><div class="fact-v">Intet navn eller adresse</div></div></div>
+        <div class="fact"><svg class="icon"><use href="#i-map-pin"/></svg><div><div class="fact-k">Placering</div><div class="fact-v">Kun zone + retning gemmes</div></div></div>
       </div>
-      <div style="background:var(--white);border:1px solid #e0c870;border-radius:var(--r);padding:.8rem 1rem;font-size:.83rem;line-height:1.7;color:var(--text)">
+      <div class="callout">
         <strong>Hvad du skal tænke på:</strong> Angiv kun gener og symptomer du <em>regelmæssigt</em> oplever, og som du selv mistænker har sammenhæng med lufthavnen - det kan være støj, lugt, luftkvalitet eller en kombination. Kroniske diagnoser skal kun angives hvis de opstod <em>efter</em> du flyttede til området. Er du ansat i lufthavnen, er du også meget velkommen - klik blot på lufthavnsområdet på kortet.
       </div>
-      <div style="margin-top:.75rem;background:#fdf8ec;border:1px solid #e0c870;border-left:3px solid var(--amber);border-radius:var(--r);padding:.85rem 1rem;font-size:.81rem;line-height:1.7;color:#5a3a00">
-        <strong>Datasikkerhed og samtykke - læs venligst:</strong><br>
+      <div class="consent">
+        <div class="consent-h"><svg class="icon"><use href="#i-shield"/></svg>Datasikkerhed og samtykke</div>
         Ved at indsende dit svar accepterer du følgende vilkår:
-        <ul style="margin:.5rem 0 .3rem 1.1rem;padding:0">
+        <ul>
           <li><strong>Hvad gemmes:</strong> Afstandszone (fx "3–5 km"), vindretning (én af 8 verdenshjørner), alder­sgruppe, rygestatus, trafikeksponering og de symptomer og diagnoser du angiver. Dit præcise klik på kortet gemmes <em>ikke</em>.</li>
-          <li style="margin-top:.3rem"><strong>Delt, offentligt tilgængeligt datasæt:</strong> Data stilles frit tilgængeligt, så andre forskere, journalister og myndigheder kan foretage egne analyser. Det kan ikke udelukkes, at en person med kendskab til din specifikke sygdomshistorik - i kombination med din omtrentlige zone og retning - i meget sjældne tilfælde vil kunne gætte, hvem der har besvaret. Risikoen er lille, men ikke nul. Vurderer du at din sygdomshistorik er usædvanlig nok til at udgøre en identifikationsrisiko, opfordres du til at undlade at angive kroniske diagnoser, eller til ikke at deltage.</li>
-          <li style="margin-top:.3rem"><strong>Ingen kommerciel brug:</strong> Data bruges udelukkende til epidemiologisk forskning og offentlig formidling.</li>
+          <li><strong>Delt, offentligt tilgængeligt datasæt:</strong> Data stilles frit tilgængeligt, så andre forskere, journalister og myndigheder kan foretage egne analyser. Det kan ikke udelukkes, at en person med kendskab til din specifikke sygdomshistorik - i kombination med din omtrentlige zone og retning - i meget sjældne tilfælde vil kunne gætte, hvem der har besvaret. Risikoen er lille, men ikke nul. Vurderer du at din sygdomshistorik er usædvanlig nok til at udgøre en identifikationsrisiko, opfordres du til at undlade at angive kroniske diagnoser, eller til ikke at deltage.</li>
+          <li><strong>Ingen kommerciel brug:</strong> Data bruges udelukkende til epidemiologisk forskning og offentlig formidling.</li>
         </ul>
       </div>
     </div>
@@ -470,9 +517,9 @@ details[open] summary{color:var(--text)}
           </select>
         </div>
       </div>
-      <div style="font-size:.74rem;color:var(--muted);line-height:1.55;margin-bottom:.9rem;display:flex;align-items:flex-start;gap:.4rem">
-        <svg class="icon" style="margin-top:.18em;color:var(--navy-light)"><use href="#i-info"/></svg>
-        <span><strong style="color:var(--text);font-weight:600">Hvorfor spørger vi om alder?</strong> Risikoen for kræft, hjerte-karsygdomme og indberetning af symptomer stiger med alderen - alder er en af de stærkeste confoundere i epidemiologi. Aldersgruppen bruges til at stratificere analyserne (fx separat gradient for &lt;46 år vs. ≥46 år), så vi kan teste om afstandsmønsteret består når aldersfordelingen kontrolleres.</span>
+      <div class="hint">
+        <svg class="icon"><use href="#i-info"/></svg>
+        <span><strong>Hvorfor spørger vi om alder?</strong> Risikoen for kræft, hjerte-karsygdomme og indberetning af symptomer stiger med alderen - alder er en af de stærkeste confoundere i epidemiologi. Aldersgruppen bruges til at stratificere analyserne (fx separat gradient for &lt;46 år vs. ≥46 år), så vi kan teste om afstandsmønsteret består når aldersfordelingen kontrolleres.</span>
       </div>
       <div class="form-group" style="margin-bottom:.9rem">
         <label>Ryger du? <span class="req">*</span></label>
@@ -699,8 +746,8 @@ details[open] summary{color:var(--text)}
       <div class="card-title">Eksponeringstidslinje <span class="req">*</span></div>
 
       <!-- Støj -->
-      <div style="padding:.6rem .8rem;background:var(--stoj-bg);border:1px solid var(--border);border-radius:var(--r);margin-bottom:1rem">
-        <div style="font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--stoj);margin-bottom:.6rem">Flystøj</div>
+      <div class="timeline-box" style="--dot:var(--stoj)">
+        <div class="timeline-h">Flystøj</div>
         <div class="form-group">
           <label>Hvornår begyndte du første gang at mærke flystøjsgener? <span class="req">*</span></label>
           <select id="f-onset" required>
@@ -729,8 +776,8 @@ details[open] summary{color:var(--text)}
       </div>
 
       <!-- Luft -->
-      <div style="padding:.6rem .8rem;background:var(--luft-bg);border:1px solid var(--border);border-radius:var(--r)">
-        <div style="font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--luft);margin-bottom:.6rem">Luftforurening og lugtgener</div>
+      <div class="timeline-box" style="--dot:var(--luft)">
+        <div class="timeline-h">Luftforurening og lugtgener</div>
         <div class="form-group">
           <label>Hvornår begyndte du første gang at mærke luft- eller lugtgener? <span class="req">*</span></label>
           <select id="f-onset-luft" required>
@@ -759,18 +806,19 @@ details[open] summary{color:var(--text)}
       </div>
     </div>
 
-    <div id="err-msg" style="color:var(--red);font-size:.84rem;text-align:center;margin-bottom:.75rem;display:none">
+    <div id="err-msg" style="color:var(--red);font-size:.9rem;text-align:center;margin-bottom:.75rem;display:none">
       Noget gik galt. Tjek din forbindelse og prøv igen.
     </div>
     <button class="btn-primary" id="btn-sub" onclick="submitSurvey()">Send mit svar</button>
-    <p style="text-align:center;color:var(--muted);font-size:.76rem;margin-top:.7rem">Alle svar er anonyme - ingen personoplysninger gemmes</p>
+    <p class="submit-note">Alle svar er anonyme – ingen personoplysninger gemmes</p>
   </div>
 
   <div id="success-wrap" style="display:none">
-    <div class="card" style="text-align:center;padding:2.5rem">
-      <div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:700;color:var(--navy);margin-bottom:.5rem">Tak for dit bidrag</div>
-      <p style="color:var(--muted);font-size:.87rem;margin-bottom:1.5rem">Du er med til at skabe evidensbaseret dokumentation til brug over for myndighederne.</p>
-      <a href="#" onclick="showTab('results');return false;" style="display:inline-block;background:var(--navy);color:white;padding:.65rem 1.7rem;border-radius:var(--r);font-weight:600;text-decoration:none;font-size:.87rem;letter-spacing:.04em">Se de live resultater</a>
+    <div class="card" style="text-align:center;padding:clamp(2rem,6vw,3rem) 1.5rem">
+      <div class="success-icon"><svg class="icon"><use href="#i-check"/></svg></div>
+      <div class="success-title">Tak for dit bidrag</div>
+      <p style="color:var(--muted);font-size:.95rem;margin:0 auto 1.5rem;max-width:440px">Du er med til at skabe evidensbaseret dokumentation til brug over for myndighederne.</p>
+      <a href="#" class="btn-link" onclick="showTab('results');return false;">Se resultaterne live</a>
     </div>
   </div>
 </div>
@@ -785,9 +833,9 @@ details[open] summary{color:var(--text)}
     <div class="stat-box s3"><div class="stat-num" id="st-kronisk">-</div><div class="stat-lbl">Kronisk sygdom / kræft</div></div>
     <div class="stat-box s4"><div class="stat-num" id="st-emp">-</div><div class="stat-lbl">Ansatte-besvarelser</div></div>
   </div>
-  <div style="text-align:right;margin-bottom:1rem">
-    <button onclick="downloadCSV()" style="background:var(--navy);color:white;border:none;padding:.48rem 1.1rem;border-radius:var(--r);font-family:'Inter',sans-serif;font-size:.77rem;font-weight:600;cursor:pointer;letter-spacing:.04em;display:inline-flex;align-items:center;gap:.5rem">
-      <svg class="icon icon-sm"><use href="#i-database"/></svg> Download data (CSV)
+  <div class="results-tools">
+    <button class="btn-secondary" onclick="downloadCSV()">
+      <svg class="icon icon-sm"><use href="#i-download"/></svg> Download data (CSV)
     </button>
   </div>
 
@@ -805,7 +853,7 @@ details[open] summary{color:var(--text)}
         <span class="ds-row"><strong class="ds-excl">Ekskluderet:</strong> svar uden zone eller retning.</span>
       </span>
     </div>
-    <div class="chart-sub">Cirklernes størrelse = antal besvarelser. Farven går fra blå (få symptomer) til rød (mange). Et klart mønster med rødere cirkler tæt på lufthavnen er stærkt kausalitetsbevis.</div>
+    <div class="chart-sub">Hvert felt er en zone (afstand × retning); klik på et felt for at se antal svar. Farven går fra petrol (få symptomer i gennemsnit) til rød (mange). Rødere felter tæt på lufthavnen og blegere længere væk er det mønster, en ægte afstandseffekt vil give.</div>
     <div id="map-results"></div>
   </div>
 
@@ -884,14 +932,14 @@ details[open] summary{color:var(--text)}
         <span class="ds-row"><strong class="ds-excl">Ekskluderet:</strong> ansatte; beboere med &lt;2 års bopæl.</span>
       </span>
     </div>
-    <div class="chart-sub">Andel af respondenter med mindst én kronisk diagnose (inkl. kræft) pr. afstandszone.</div>
+    <div class="chart-sub">Andel med mindst én kronisk diagnose (inkl. kræft) pr. afstandszone – blandt dem, der fik spørgsmålet (≥2 års bopæl). n i parentes.</div>
     <div class="chart-wrap" style="height:260px"><canvas id="c-kronisk"></canvas></div>
   </div>
 
-  <div class="card" style="border:2px solid #c03030">
-    <div class="card-title" style="border-bottom-color:#e0c0c0;color:#7b0000">
+  <div class="card card-alert">
+    <div class="card-title">
       Lægediagnosticerede sygdomme - opstået efter flytning til området
-      <span class="analysis-badge" style="background:#fdf0f0;color:#7b0000;border-color:#e0a0a0">Alle respondenter</span>
+      <span class="analysis-badge badge-alert">Alle respondenter</span>
     </div>
     <div class="data-source">
       <svg class="icon"><use href="#i-database"/></svg>
@@ -900,13 +948,13 @@ details[open] summary{color:var(--text)}
         <span class="ds-row"><strong class="ds-incl">Inkluderet:</strong> beboere ≥2 år + alle ansatte.</span>
       </span>
     </div>
-    <div class="chart-sub">Alle angivne tilstande er <strong>lægediagnosticerede</strong> og opstod <strong>efter</strong> flytning til denne adresse. Lungekræft, hjertesygdom og slagtilfælde er de stærkest evidensbaserede endpoints for kronisk støj- og luftforureningseksponering (WHO, HYENA-studiet, Health Effects Institute). Selv 1–2 % udgør en markant overrepræsentation: den alderstandardiserede baggrundsrate for lungekræft i Danmark er ~0,15 % pr. år - enhver koncentration i et geografisk defineret nærområde er et alvorligt signal.</div>
+    <div class="chart-sub">Alle angivne tilstande er <strong>lægediagnosticerede</strong> og opstod <strong>efter</strong> flytning til denne adresse. Lungekræft, hjertesygdom og slagtilfælde er de stærkest evidensbaserede endpoints for kronisk støj- og luftforureningseksponering (WHO, HYENA-studiet, Health Effects Institute). Bemærk: tallene kan ikke sammenlignes direkte med landsdækkende sygdomsrater – de er selvrapporterede, opsamlet over flere års bopæl og stammer fra en selvudvalgt gruppe. De viser forekomsten blandt deltagerne, ikke en risiko for området. Netop derfor er en registerbaseret undersøgelse nødvendig.</div>
     <div id="kd-summary"></div>
     <div class="leg-row">
-      <span class="leg"><span class="leg-dot" style="background:#5c0a0a"></span>Kræft</span>
-      <span class="leg"><span class="leg-dot" style="background:#922020"></span>Hjerte-kar</span>
-      <span class="leg"><span class="leg-dot" style="background:#2a4f8c"></span>Luftveje</span>
-      <span class="leg"><span class="leg-dot" style="background:#5a6880"></span>Øvrige</span>
+      <span class="leg"><span class="leg-dot" style="background:var(--k-kraeft)"></span>Kræft</span>
+      <span class="leg"><span class="leg-dot" style="background:var(--k-hjerte)"></span>Hjerte-kar</span>
+      <span class="leg"><span class="leg-dot" style="background:var(--k-luftveje)"></span>Luftveje</span>
+      <span class="leg"><span class="leg-dot" style="background:var(--k-oevrige)"></span>Øvrige</span>
     </div>
     <div class="chart-wrap" style="height:200px"><canvas id="c-kronisk-detail"></canvas></div>
   </div>
@@ -950,7 +998,7 @@ details[open] summary{color:var(--text)}
 
   <div class="card">
     <div class="card-title">Generhyppighed - beboere
-      <span class="analysis-badge badge-adfaerd" style="background:#f5ede0;color:#7a3e00;border-color:#e0c090">Adfærdspåvirkning</span>
+      <span class="analysis-badge badge-warm">Adfærdspåvirkning</span>
     </div>
     <div class="data-source">
       <svg class="icon"><use href="#i-database"/></svg>
@@ -987,15 +1035,16 @@ details[open] summary{color:var(--text)}
   <details class="card" style="padding:1.4rem 1.6rem">
     <summary>Metodologisk note - klik for at læse inden fortolkning</summary>
     <p style="font-size:.85rem;color:var(--muted);margin-top:.75rem;line-height:1.75">
-      <strong style="color:var(--text)">Udvalgsbias:</strong> Selvvalgt sample - respondenter med stærke symptomer er sandsynligvis overrepræsenterede.<br>
+      <strong style="color:var(--text)">Udvalgsbias:</strong> Deltagerne har selv valgt at svare – personer med mange gener er sandsynligvis overrepræsenterede. Det påvirker niveauet (fx andelen med symptomer) mere end forskellen mellem zoner.<br>
+      <strong style="color:var(--text)">Rapporteringsbias:</strong> Symptomerne er selvrapporterede, og der spørges til gener, man <em>selv mistænker</em> skyldes lufthavnen. Beboere tæt på lufthavnen kan være mere tilbøjelige til at tilskrive gener til den, hvilket i sig selv kan skabe en afstandsgradient.<br>
+      <strong style="color:var(--text)">Statistisk tilgang:</strong> Hovedanalysen er en logistisk regression på individniveau (afsnit 2), som bruger alle svar og justerer for alder, rygning, vejtrafikstøj og bopælstid. Ved små celletal bruges eksakte metoder (Fishers test, eksakt konfidensinterval).<br>
       <strong style="color:var(--text)">Ansatte ekskluderet:</strong> Besvarelser markeret som ansatte (eller fra 0–1,25 km-zonen) indgår ikke i beboeranalyserne.<br>
-      <strong style="color:var(--text)">Hvad analysen KAN vise:</strong> Dosis-respons-mønstre er robuste overfor udvalgsbias.<br>
-      <strong style="color:var(--text)">Hvad analysen IKKE kan bevise:</strong> Kausalitet alene. Brug resultaterne som argument for en officiel undersøgelse.
+      <strong style="color:var(--text)">Hvad analysen IKKE kan bevise:</strong> Årsagssammenhæng. Resultaterne kan begrunde en officiel, registerbaseret undersøgelse – ikke erstatte den.
     </p>
   </details>
 
   <div class="card">
-    <div class="card-title">1. Dosis-respons-analyse</div>
+    <div class="card-title">1. Dosis-respons: symptomer efter afstand</div>
     <div class="data-source">
       <svg class="icon"><use href="#i-database"/></svg>
       <span>
@@ -1004,22 +1053,24 @@ details[open] summary{color:var(--text)}
         <span class="ds-row"><strong class="ds-excl">Ekskluderet:</strong> ansatte; adfærdsgener tæller ikke som symptom.</span>
       </span>
     </div>
-    <div class="chart-sub">Bradford Hill-kriterierne kræver en klar biologisk gradient: symptomraten bør stige proportionalt med eksponering (kortere afstand = højere eksponering).</div>
+    <div class="chart-sub">Hvis lufthavnen påvirker helbredet, bør andelen med symptomer være højere tæt på og falde med afstanden (Bradford Hills dosis-respons-kriterium). Tabellen viser tallene pr. zone; grafen viser samme andele med usikkerhed.</div>
     <div id="dose-tbl"><div style="height:120px;background:linear-gradient(90deg,#e8e6e2 25%,#f2f1ee 50%,#e8e6e2 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:var(--r)"></div></div>
-    <div class="chart-wrap" style="height:220px;margin-top:1.1rem"><canvas id="c-dose"></canvas></div>
+    <div class="chart-wrap" style="height:340px;margin-top:1.1rem"><canvas id="c-dose"></canvas></div>
+    <div class="chart-sub" style="margin:.7rem 0 0;font-size:.84rem"><strong>Sådan læses grafen:</strong> Hver prik er en afstandszone; jo større prik, jo flere svar. De lodrette streger er 95 %-konfidensintervaller – lange streger betyder stor usikkerhed (få svar). Hule prikker har under 5 svar. Kurven er den logistiske model fra afsnit 2 med sit usikkerhedsbånd.</div>
     <div id="dose-note" style="margin-top:.9rem;display:none"></div>
   </div>
 
   <div class="card">
-    <div class="card-title">2. Lineær gradient - alle zoner</div>
+    <div class="card-title">2. Afstand og symptomrisiko <span class="analysis-badge">Hovedanalyse · logistisk regression</span></div>
     <div class="data-source">
       <svg class="icon"><use href="#i-database"/></svg>
       <span>
-        <strong>Datagrundlag:</strong> Vægtet lineær regression - én observation pr. zone (rate, n, midpunkts-afstand), vægtet med n.
-        <span class="ds-row"><strong class="ds-incl">Inkluderet:</strong> alle beboerzoner med n ≥ 1.</span>
+        <strong>Datagrundlag:</strong> Hver beboer for sig (ja/nej til mindst ét klinisk symptom) med afstanden til lufthavnen som et tal (zonens midtpunkt i km).
+        <span class="ds-row"><strong class="ds-incl">Inkluderet:</strong> alle beboere; den justerede model bruger dem, der har svaret på alder, rygning, vejtrafikstøj og bopælstid.</span>
+        <span class="ds-row"><strong class="ds-excl">Ekskluderet:</strong> ansatte.</span>
       </span>
     </div>
-    <div class="chart-sub">Modellen tilpasses på form: rate(d) = β₀ + β₁·d. En negativ hældning og høj R² bekræfter et stærkt dosis-respons-signal på tværs af <em>alle</em> afstandszoner - ikke blot de to yderste.</div>
+    <div class="chart-sub">Modellen estimerer, hvor meget oddsen for symptomer ændrer sig for hver 5 km længere væk fra lufthavnen. En OR under 1 betyder færre symptomer længere væk. Den justerede model tager samtidig højde for alder, rygning, vejtrafikstøj og bopælstid.</div>
     <div id="gradient-body"><div style="height:80px;background:linear-gradient(90deg,#e8e6e2 25%,#f2f1ee 50%,#e8e6e2 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:var(--r)"></div></div>
   </div>
 
@@ -1028,7 +1079,7 @@ details[open] summary{color:var(--text)}
     <div class="data-source">
       <svg class="icon"><use href="#i-database"/></svg>
       <span>
-        <strong>Datagrundlag:</strong> 2×2-krydstabel (eksponeret/ueksponeret × symptom/ingen symptom) på nærzonen (1,25–5 km) vs. fjernzonen (7,5–25 km) - samme tabel som χ²-testen i analyse 4.
+        <strong>Datagrundlag:</strong> 2×2-krydstabel (eksponeret/ueksponeret × symptom/ingen symptom) på nærzonen (1,25–5 km) vs. fjernzonen (7,5–25 km) – samme tabel som testen i afsnit 4. Konfidensintervallet beregnes eksakt, fordi fjernzonen har få svar.
         <span class="ds-row"><strong class="ds-incl">Inkluderet:</strong> beboere i nær- (1,25–5 km) og fjernzonen (7,5–25 km).</span>
         <span class="ds-row"><strong class="ds-excl">Ekskluderet:</strong> ansatte; mellemzonen (5–7,5 km) udelades for at undgå "wash-out".</span>
         <span class="ds-row"><strong style="color:var(--navy)">Mål:</strong> Odds Ratio er det korrekte statistiske mål for tværsnitsundersøgelser - se forklaring i tolkningsfeltet nedenfor.</span>
@@ -1049,20 +1100,20 @@ details[open] summary{color:var(--text)}
   </div>
 
   <div class="card">
-    <div class="card-title">4. Statistisk signifikanstest (χ²)</div>
+    <div class="card-title">4. Signifikanstest: nær vs. fjern</div>
     <div class="data-source">
       <svg class="icon"><use href="#i-database"/></svg>
       <span>
-        <strong>Datagrundlag:</strong> Pearsons χ²-test for uafhængighed på 2×2-tabel.
+        <strong>Datagrundlag:</strong> Test for uafhængighed på 2×2-tabellen. Pearsons χ² bruges, når alle forventede celletal er mindst 5 – ellers Fishers eksakte test, som er gyldig ved små tal.
         <span class="ds-row"><strong class="ds-incl">Inkluderet:</strong> beboere i nær (1,25–5 km) og fjern (7,5–25 km).</span>
         <span class="ds-row"><strong class="ds-excl">Ekskluderet:</strong> mellemzone (5–7,5 km) - anvendes kun i regressionen for at undgå "wash-out".</span>
       </span>
     </div>
     <div class="chart-sub"><strong>H₀:</strong> Ingen sammenhæng &nbsp;|&nbsp; <strong>Hₐ:</strong> Signifikant sammenhæng (α = 0,05) &nbsp;|&nbsp; Nær = 1,25–5 km, Fjern = 7,5–25 km</div>
     <div class="chi-grid">
-      <div class="chi-box"><div class="chi-num" id="chi-v">-</div><div class="chi-lbl">χ²-værdi</div></div>
+      <div class="chi-box"><div class="chi-num" id="chi-v">-</div><div class="chi-lbl">χ²-værdi (Pearson)</div></div>
       <div class="chi-box"><div class="chi-num" id="chi-p">-</div><div class="chi-lbl">p-værdi</div></div>
-      <div class="chi-box"><div class="chi-num" id="chi-df">1</div><div class="chi-lbl">Frihedsgrader</div></div>
+      <div class="chi-box"><div class="chi-num" id="chi-df">-</div><div class="chi-lbl">Anvendt test</div></div>
     </div>
     <div id="chi-verdict"></div>
     <details style="margin-top:.9rem">
@@ -1072,7 +1123,7 @@ details[open] summary{color:var(--text)}
     </details>
   </div>
 
-  <div class="card" style="border:1px solid var(--navy-mid)">
+  <div class="card card-emph">
     <div class="card-title">5. Samlet konklusion og myndighedsanbefaling</div>
     <div id="concl-body"><div style="height:80px;background:linear-gradient(90deg,#e8e6e2 25%,#f2f1ee 50%,#e8e6e2 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:var(--r)"></div></div>
   </div>
@@ -1083,17 +1134,17 @@ details[open] summary{color:var(--text)}
       <svg class="icon"><use href="#i-database"/></svg>
       <span>
         <strong>Hvad er en confounder?</strong> En confounder er en bagvedliggende faktor, der både hænger sammen med eksponeringen (afstand til lufthavnen) og med symptomerne - og som derfor kan skabe et <em>falsk</em> signal. Eksempel: er beboere tæt på lufthavnen ældre, kunne flere symptomer skyldes alder frem for forureningen. Vi justerer derfor for alder, rygning og vejtrafikstøj.
-        <span class="ds-row"><strong class="ds-incl">Metode:</strong> Del A pooler nær-vs-fjern odds ratio inden for strata (Mantel-Haenszel). Del B genberegner afstandsgradienten i hver undergruppe.</span>
+        <span class="ds-row"><strong class="ds-incl">Metode:</strong> Del A pooler nær-vs-fjern odds ratio inden for strata (Mantel-Haenszel). Del B kører hovedanalysens model (OR pr. 5 km) separat i hver undergruppe. Den samlede justering for alle faktorer på én gang findes i hovedanalysen (afsnit 2).</span>
         <span class="ds-row"><strong class="ds-excl">Ekskluderet:</strong> ansatte; pr. analyse også respondenter uden svar på den relevante baggrundsvariabel.</span>
       </span>
     </div>
 
-    <div style="font-weight:700;font-size:.82rem;color:var(--navy);margin:.4rem 0 .5rem">A · Justeret odds ratio (Mantel-Haenszel)</div>
-    <div class="chart-sub">Her sammenlignes den <strong>ujusterede</strong> odds ratio (symptomer nær vs. fjern lufthavnen) direkte med den <strong>justerede</strong> - dvs. den samme sammenligning beregnet separat inden for hvert lag af confounderen og derefter vejet sammen. Det viser sort på hvidt, om effekten holder, <em>efter</em> der er justeret.</div>
+    <div class="sub-head">A · Justeret odds ratio (Mantel-Haenszel)</div>
+    <div class="chart-sub">Her sammenlignes den <strong>ujusterede</strong> odds ratio (symptomer nær vs. fjern lufthavnen) direkte med den <strong>justerede</strong> - dvs. den samme sammenligning beregnet separat inden for hvert lag af confounderen og derefter vejet sammen. Hvis punkterne ligger på linje, ændrer justeringen ikke billedet.</div>
     <div id="mh-body"><div style="height:120px;background:linear-gradient(90deg,#e8e6e2 25%,#f2f1ee 50%,#e8e6e2 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:var(--r)"></div></div>
 
-    <div style="font-weight:700;font-size:.82rem;color:var(--navy);margin:1.4rem 0 .5rem;border-top:1px solid var(--border);padding-top:1rem">B · Afstandsgradient pr. undergruppe (stratificeret)</div>
-    <div class="chart-sub">Som supplement genberegnes hele afstandsgradienten (hældning %/km) separat i hver undergruppe. Består den negative gradient - også blandt aldrigrygere, yngre/ældre og dem uden vejtrafikstøj - er confounding fra disse faktorer usandsynlig.</div>
+    <div class="sub-head sub-head-sep">B · Afstandseffekten i hver undergruppe</div>
+    <div class="chart-sub">Hovedanalysens model (OR pr. 5 km, afsnit 2) køres separat i hver undergruppe. Falder symptomerne med afstanden også blandt fx aldrigrygere og i begge aldersgrupper, kan de faktorer ikke forklare mønsteret. Under 1 = færre symptomer længere væk.</div>
     <div id="confounder-body"><div style="height:100px;background:linear-gradient(90deg,#e8e6e2 25%,#f2f1ee 50%,#e8e6e2 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:var(--r)"></div></div>
   </div>
 

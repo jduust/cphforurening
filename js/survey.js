@@ -24,11 +24,11 @@ const sMap = L.map('map-picker', { maxBounds: MAP_MAX_BOUNDS, maxBoundsViscosity
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
   { attribution: '© OpenStreetMap', maxZoom: 17, bounds: MAP_MAX_BOUNDS }).addTo(sMap);
 L.circleMarker([AIRPORT.lat, AIRPORT.lng],
-  { radius: 9, color: '#e8a020', fillColor: '#e8a020', fillOpacity: 1, weight: 2 })
+  { radius: 9, color: '#ffffff', fillColor: '#0c6b7f', fillOpacity: 1, weight: 3 })
   .bindTooltip('CPH Lufthavn', { permanent: false }).addTo(sMap);
 [3,5,7.5,15,25].forEach(km =>
   L.circle([AIRPORT.lat, AIRPORT.lng],
-    { radius: km * 1000, color: '#2a4f8c', weight: 1, fillOpacity: .02, dashArray: '4 5' })
+    { radius: km * 1000, color: '#2b8399', weight: 1, fillOpacity: .02, dashArray: '4 5' })
     .addTo(sMap)
 );
 addDirOverlay(sMap, 13, 26);
@@ -233,6 +233,9 @@ window.submitSurvey = async () => {
   const kronisk = Array.from(document.querySelectorAll('input[name=kronisk]:checked')).map(c=>c.value)
                   .concat(window._chips.kronisk);
 
+  // Fjern evt. dubletter, så samme symptom aldrig gemmes to gange for én person
+  for (const arr of [stoj, luft, psyko, kronisk]) { const u = [...new Set(arr)]; arr.length = 0; arr.push(...u); }
+
   const cType = document.getElementById('f-cancer-type')?.value.trim();
   if (cType) { const i=kronisk.indexOf('Anden kræfttype - diagnosticeret efter flytning hertil'); if(i>-1) kronisk[i]+= ` (${cType})`; }
 
@@ -285,6 +288,9 @@ window.addCustomSym = cat => {
   const inp = document.getElementById(`custom-${cat}-input`);
   const val = inp.value.trim();
   if (!val || window._chips[cat].includes(val)) { inp.value=''; return; }
+  // Findes symptomet allerede som afkrydsningsfelt? Så afkryds det i stedet for at tilføje en dublet.
+  const box = [...document.querySelectorAll(`input[name=${cat}]`)].find(c => c.value === val);
+  if (box) { box.checked = true; inp.value=''; return; }
   window._chips[cat].push(val);
   inp.value = '';
   renderChips(cat);

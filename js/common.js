@@ -53,7 +53,7 @@ export const BAND_MIDPOINTS = {
 };
 
 export const DIRS8 = ['N','NØ','Ø','SØ','S','SV','V','NV'];
-export const COL   = { stoj:'#2a4f8c', luft:'#c06010', psyko:'#5e3a8c', ansatte:'#155a2e' };
+export const COL   = { stoj:'#2f67ad', luft:'#c0661f', psyko:'#6a4c9c', ansatte:'#287548' };
 
 // t:'sym' = actual health symptom (used in Bradford Hill / dose-response calculations)
 // t:'gen' = nuisance / behavioural impact (visualised separately, NOT used in RR/χ²/regression)
@@ -116,16 +116,25 @@ export function toBand(km)   {
 // Pre-computed set of nuisance values - anything NOT in this set is treated as a symptom
 const _GEN_VALS = new Set(ALL_SYMS.filter(s => s.t === 'gen').map(s => s.v));
 
+// Unikke angivelser pr. respondent. Nogle svar indeholder samme symptom to gange
+// (fx afkrydset OG tilføjet som eget symptom via forslag) – det må kun tælle én gang.
+export function uniqueItems(d, cats = ['stoj','luft','psyko']) {
+  return [...new Set(cats.flatMap(c => d[c] || []))];
+}
 // Counts only health symptoms (Bradford Hill / dose-response calculations use this)
 // Custom chips (user-typed, not in ALL_SYMS) are treated as symptoms by default
 export function symCount(d) {
-  return ['stoj','luft','psyko'].reduce((n, cat) =>
-    n + (d[cat]||[]).filter(v => !_GEN_VALS.has(v)).length, 0);
+  return uniqueItems(d).filter(v => !_GEN_VALS.has(v)).length;
 }
 // Counts only nuisances / behavioural impacts (separate visualisation only)
 export function genCount(d) {
-  return ['stoj','luft','psyko'].reduce((n, cat) =>
-    n + (d[cat]||[]).filter(v => _GEN_VALS.has(v)).length, 0);
+  return uniqueItems(d).filter(v => _GEN_VALS.has(v)).length;
+}
+// Kronisk-spørgsmålet vises kun for ansatte og beboere med ≥2 års bopæl.
+// Andele skal derfor beregnes blandt dem, der faktisk fik spørgsmålet.
+const _KRON_YEARS = new Set(['2-5 år','2–5 år','5-10 år','5–10 år','Over 10 år']);
+export function kronEligible(d) {
+  return isEmployee(d) || _KRON_YEARS.has(d.years) || (d.kronisk?.length > 0); // sidste led: ældre svar uden 'years'
 }
 export function hasKronisk(d) { return d.kronisk?.length > 0 && !d.kronisk.every(v => v === 'Ingen relevante diagnoser at angive'); }
 export function isEmployee(d) { return !!(d.is_employee || d.dist_band === EMPLOYEE_BAND); }

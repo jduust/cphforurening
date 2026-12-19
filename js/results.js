@@ -3,7 +3,7 @@
 // ════════════════════════════════════════════════════════════
 
 import { db, AIRPORT, DIST_BANDS, BAND_MIDPOINTS, DIRS8, COL,
-         ALL_SYMS, symCount, genCount, hasKronisk, isEmployee,
+         ALL_SYMS, symCount, genCount, hasKronisk, isEmployee, uniqueItems, kronEligible,
          EMPLOYEE_BAND, registerResultsRefresh,
          destPoint, sectorLatLngs, BAND_RADII, loadAirportGeoJSON, addDirOverlay, clipSector,
          isBlockedZone, drawBlockedZoneOverlay }
@@ -55,14 +55,21 @@ function yearGroup(d) {
 // ── Chart theme (light / dark mode aware) ────────────────────
 const dark = window.matchMedia('(prefers-color-scheme:dark)').matches;
 const CT = {
-  grid:    dark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.07)',
-  tick:    dark ? '#7a8ba0'               : '#55637a',
-  text:    dark ? '#dce4f0'               : '#0d1e36',
-  legend:  dark ? '#9aaabb'               : '#55637a',
+  grid:    dark ? 'rgba(255,255,255,.07)' : 'rgba(19,37,44,.07)',
+  tick:    dark ? '#9aacb3'               : '#56686f',
+  text:    dark ? '#e4edf0'               : '#13252c',
+  legend:  dark ? '#9aacb3'               : '#56686f',
   // Kronisk group colors: vivid in dark, deep in light
-  kCol: dark ? { 'Kræft':'#e05060','Hjerte-kar':'#d87060','Luftveje':'#5090e0','Øvrige':'#8090a8' }
-             : { 'Kræft':'#5c0a0a','Hjerte-kar':'#922020','Luftveje':'#2a4f8c','Øvrige':'#5a6880' },
+  kCol: dark ? { 'Kræft':'#f19a92','Hjerte-kar':'#e0796f','Luftveje':'#7fa9e3','Øvrige':'#9fb0b8' }
+             : { 'Kræft':'#7a1f1b','Hjerte-kar':'#b0332e','Luftveje':'#2f67ad','Øvrige':'#5f7078' },
+  // primærfarve (petrol) og kategorifarver til graferne – lysere i dark mode
+  pri:  dark ? '#5fbfd4' : '#0c6b7f',
+  priA: a => dark ? `rgba(95,191,212,${a})` : `rgba(12,107,127,${a})`,
+  risk: a => dark ? `rgba(236,128,118,${a})` : `rgba(176,51,46,${a})`,
+  cat:  dark ? { stoj:'#7fa9e3', luft:'#e99a5f', psyko:'#b39ae3' } : COL,
+  pointBorder: dark ? '#121d21' : '#ffffff',
 };
+if (window.Chart) { Chart.defaults.font.family = "'Inter', system-ui, sans-serif"; Chart.defaults.color = CT.tick; }
 
 // ── Results map ───────────────────────────────────────────────
 let rMap = null;
@@ -81,12 +88,12 @@ function initResultsMap() {
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
     { attribution:'© OpenStreetMap', maxZoom:17, bounds }).addTo(rMap);
   L.circleMarker([AIRPORT.lat, AIRPORT.lng],
-    { radius:11, color:'#e8a020', fillColor:'#e8a020', fillOpacity:1, weight:2 })
+    { radius:10, color:'#ffffff', fillColor:'#0c6b7f', fillOpacity:1, weight:3 })
     .bindTooltip('CPH Lufthavn', { permanent:true, direction:'top', offset:[0,-14] })
     .addTo(rMap);
   [3,5,7.5,15,25].forEach(km =>
     L.circle([AIRPORT.lat, AIRPORT.lng],
-      { radius:km*1000, color:'#2a4f8c', weight:1.5, fillOpacity:.02, dashArray:'4 6' })
+      { radius:km*1000, color:'#2b8399', weight:1.3, fillOpacity:.02, dashArray:'4 6' })
       .addTo(rMap)
   );
   addDirOverlay(rMap, 26, 26.5);
@@ -125,7 +132,7 @@ function updateResultsMap(docs) {
   Object.values(zones).forEach(z => {
     const avg    = z.syms.reduce((a,b)=>a+b,0) / z.n;
     const t      = Math.min(avg / 10, 1);
-    const col    = `rgb(${Math.round(42+t*150)},${Math.round(79-t*36)},${Math.round(140-t*97)})`;
+    const col    = `rgb(${Math.round(46+t*144)},${Math.round(139-t*87)},${Math.round(154-t*108)})`; // petrol → rød
     const dirIdx = DIRS8.indexOf(z.dir);
     if (dirIdx < 0) return;
     const [inner, outer] = BAND_RADII[z.band] || [0, 3];
@@ -163,7 +170,8 @@ function updateAll(docs) {
   document.getElementById('st-total').textContent   = n;
   document.getElementById('st-sym').textContent     = n ? (sc.reduce((a,b)=>a+b,0)/n).toFixed(1) : '-';
   document.getElementById('st-pct').textContent     = n ? Math.round(resDocs.filter(d=>symCount(d)>0).length/n*100)+'%' : '-';
-  document.getElementById('st-kronisk').textContent = n ? Math.round(resDocs.filter(hasKronisk).length/n*100)+'%' : '-';
+  const kronRes = resDocs.filter(kronEligible); // kun dem der fik kronisk-spørgsmålet (≥2 års bopæl)
+  document.getElementById('st-kronisk').textContent = kronRes.length ? Math.round(kronRes.filter(hasKronisk).length/kronRes.length*100)+'%' : '-';
   document.getElementById('st-emp').textContent     = nEmp;
 
   updateResultsMap(docs);
@@ -171,13 +179,13 @@ function updateAll(docs) {
   // ── Per-band (residents only) ─────────────────────────────
   const B = {};
   const RES_BANDS = DIST_BANDS.filter(b => b !== EMPLOYEE_BAND);
-  RES_BANDS.forEach(b => B[b] = { n:0, sum:0, ss:[], ls:[], kn:0 });
+  RES_BANDS.forEach(b => B[b] = { n:0, sum:0, ss:[], ls:[], kn:0, kN:0 });
   resDocs.forEach(d => {
     const b = d.dist_band; if (!b || !B[b]) return;
     B[b].n++; B[b].sum += symCount(d);
     if (d.stoj_sev != null) B[b].ss.push(d.stoj_sev);
     if (d.luft_sev != null) B[b].ls.push(d.luft_sev);
-    if (hasKronisk(d)) B[b].kn++;
+    if (kronEligible(d)) { B[b].kN++; if (hasKronisk(d)) B[b].kn++; } // nævner = dem der fik spørgsmålet
   });
   const AB      = RES_BANDS.filter(b => B[b].n > 0);
   const avg     = b => B[b].n ? +(B[b].sum/B[b].n).toFixed(2) : 0;
@@ -185,8 +193,8 @@ function updateAll(docs) {
   const distCols = AB.map((_,i) => {
     const t = i / Math.max(AB.length-1,1);
     return dark
-      ? `rgba(${Math.round(80-t*25)},${Math.round(145-t*35)},${Math.round(240-t*40)},${0.92-t*0.32})`
-      : `rgba(${Math.round(13+t*179)},${Math.round(30+t*129)},${Math.round(54+t*99)},${1-t*.5})`;
+      ? CT.priA((0.95 - t*0.55).toFixed(2))
+      : CT.priA((1 - t*0.62).toFixed(2));
   });
   console.log('[Results] Beboerbånd:', AB.map(b=>`${b}(n=${B[b].n})`).join(', '));
 
@@ -201,7 +209,7 @@ function updateAll(docs) {
       covEl.innerHTML = `<div class="notice ${thin?'notice-warn':'notice-success'}" style="margin:0 0 1rem;line-height:1.65">
         <strong>Om datagrundlaget:</strong> ${n} beboersvar er indsamlet indtil nu. ${near5} (${pctNear} %) bor i nærområdet (1,25–5 km), mens kun <strong>${far75}</strong> bor længere væk end 7,5 km.
         ${thin
-          ? `Sammenligningerne mod fjernzonen (odds ratio, χ²-test og confounderjustering) hviler derfor på et lille fjern-sample og har brede konfidensintervaller - de er robuste i <em>retning</em>, men stadig <strong>foreløbige</strong> i styrke. Analyserne <em>inden for</em> nærområdet (afstandsgradient, symptomtyper, bopælsvarighed) står på solidt grundlag.`
+          ? `De direkte sammenligninger mellem nær- og fjernzonen (afsnit 3, 4 og 6) hviler derfor på få svar langt fra lufthavnen og har brede konfidensintervaller. Den logistiske regression (afsnit 2) bruger alle svar og afstanden som et tal, og er derfor mindre følsom over for den skæve fordeling.`
           : `Fordelingen giver nu et rimeligt grundlag for nær–fjern-sammenligningerne.`}
         <em>Del gerne linket bredt - især med beboere længere fra lufthavnen - så de yderste zoner bliver bedre dækket.</em>
       </div>`;
@@ -232,9 +240,9 @@ function updateAll(docs) {
     type:'radar',
     data:{ labels:DIRS8,
       datasets:[{ label:'Gns. symptomer', data:DIRS8.map(d=>DR[d].n?+(DR[d].s/DR[d].n).toFixed(2):0),
-        backgroundColor: dark ? 'rgba(80,140,240,.22)' : 'rgba(42,79,140,.15)',
-        borderColor: dark ? '#5090e0' : '#2a4f8c',
-        pointBackgroundColor: dark ? '#5090e0' : '#2a4f8c',
+        backgroundColor: CT.priA(dark ? .22 : .14),
+        borderColor: CT.pri,
+        pointBackgroundColor: CT.pri,
         pointRadius:4 }] },
     options:{ responsive:true, maintainAspectRatio:false,
       plugins:{ legend:{display:false},
@@ -252,12 +260,12 @@ function updateAll(docs) {
   ch['sev'] = new Chart(document.getElementById('c-sev'), {
     type:'line',
     data:{ labels:AB, datasets:[
-      { label:'Støj', data:AB.map(b=>avgArr(B[b].ss)), borderColor:COL.stoj,
-        backgroundColor:'rgba(42,79,140,.08)', tension:.35, fill:true,
-        pointRadius:5, pointBackgroundColor:COL.stoj, pointBorderColor: dark?'#19243a':'#fff', pointBorderWidth:2, spanGaps:true },
-      { label:'Luft', data:AB.map(b=>avgArr(B[b].ls)), borderColor:COL.luft,
-        backgroundColor:'rgba(192,96,16,.07)', tension:.35, fill:true,
-        pointRadius:5, pointBackgroundColor:COL.luft, pointBorderColor: dark?'#19243a':'#fff', pointBorderWidth:2, spanGaps:true }
+      { label:'Støj', data:AB.map(b=>avgArr(B[b].ss)), borderColor:CT.cat.stoj,
+        backgroundColor:'rgba(47,103,173,.08)', tension:.35, fill:true,
+        pointRadius:5, pointBackgroundColor:CT.cat.stoj, pointBorderColor: CT.pointBorder, pointBorderWidth:2, spanGaps:true },
+      { label:'Luft', data:AB.map(b=>avgArr(B[b].ls)), borderColor:CT.cat.luft,
+        backgroundColor:'rgba(192,102,31,.07)', tension:.35, fill:true,
+        pointRadius:5, pointBackgroundColor:CT.cat.luft, pointBorderColor: CT.pointBorder, pointBorderWidth:2, spanGaps:true }
     ] },
     options:{ responsive:true, maintainAspectRatio:false,
       plugins:{ legend:{position:'bottom',labels:{font:{size:10},boxWidth:10,padding:8,color:CT.legend}} },
@@ -279,8 +287,8 @@ function updateAll(docs) {
   });
   const ydCell = (b, g) => { const o = YD[`${b}||${g}`]; return o && o.n ? { avg:o.sum/o.n, n:o.n } : { avg:null, n:0 }; };
   const ydCols = dark
-    ? ['#2f5ca0','#4a7fcf','#6ea8e6','#9ccbf2']   // mørk: flere år = lysere/mere markant
-    : ['#aac4e6','#6f9fd8','#3a6fb8','#143f78'];   // lys: flere år = mørkere
+    ? ['#2c5f6b','#3f8a9b','#5fbfd4','#a6e1ed']   // mørk: flere år = lysere/mere markant
+    : ['#b9dde5','#6fb3c3','#1f8aa1','#0a4e5e'];   // lys: flere år = mørkere
   del('years-dist');
   const ydEl = document.getElementById('c-years-dist');
   if (ydEl) {
@@ -325,10 +333,10 @@ function updateAll(docs) {
   del('kronisk');
   ch['kronisk'] = new Chart(document.getElementById('c-kronisk'), {
     type:'bar',
-    data:{ labels:AB.map(b=>b+(B[b].n?` (n=${B[b].n})`:'')),
+    data:{ labels:AB.map(b=>b+` (n=${B[b].kN})`),
            datasets:[{ label:'% med kronisk sygdom/kræft',
-             data:AB.map(b=>B[b].n?+(B[b].kn/B[b].n*100).toFixed(1):0),
-             backgroundColor: dark ? 'rgba(220,70,50,.85)' : 'rgba(192,57,43,.72)', borderRadius:4 }] },
+             data:AB.map(b=>B[b].kN?+(B[b].kn/B[b].kN*100).toFixed(1):0),
+             backgroundColor: CT.risk(dark ? .8 : .78), borderRadius:5 }] },
     options:{ responsive:true, maintainAspectRatio:false,
       plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw}%`}}},
       scales:{ y:{max:100,title:{display:true,text:'% af respondenter',font:{size:11},color:CT.tick},
@@ -338,13 +346,13 @@ function updateAll(docs) {
 
   // Symptom frequency (residents only - symptom-type items only)
   const SC = {}; ALL_SYMS.filter(s=>s.t==='sym').forEach(s=>SC[s.v]=0);
-  resDocs.forEach(d=>['stoj','luft','psyko'].forEach(cat=>(d[cat]||[]).forEach(v=>{if(v in SC)SC[v]++;})));
+  resDocs.forEach(d=>uniqueItems(d).forEach(v=>{if(v in SC)SC[v]++;})); // én gang pr. respondent
   const sorted = ALL_SYMS.filter(s=>s.t==='sym').map(s=>({...s, pct:n?Math.round(SC[s.v]/n*100):0})).sort((a,b)=>b.pct-a.pct);
   del('sym');
   ch['sym'] = new Chart(document.getElementById('c-sym'), {
     type:'bar',
     data:{ labels:sorted.map(s=>s.v),
-           datasets:[{ data:sorted.map(s=>s.pct), backgroundColor:sorted.map(s=>COL[s.k]), borderRadius:3 }] },
+           datasets:[{ data:sorted.map(s=>s.pct), backgroundColor:sorted.map(s=>CT.cat[s.k]), borderRadius:4 }] },
     options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
       plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw}%  (${Math.round(c.raw*n/100)} ud af ${n})`}}},
       scales:{ x:{max:100,ticks:{callback:v=>v+'%',color:CT.tick},grid:{color:CT.grid},
@@ -355,7 +363,7 @@ function updateAll(docs) {
 
   // Nuisance / behavioural-impact frequency (residents only)
   const GC = {}; ALL_SYMS.filter(s=>s.t==='gen').forEach(s=>GC[s.v]=0);
-  resDocs.forEach(d=>['stoj','luft','psyko'].forEach(cat=>(d[cat]||[]).forEach(v=>{if(v in GC)GC[v]++;})));
+  resDocs.forEach(d=>uniqueItems(d).forEach(v=>{if(v in GC)GC[v]++;})); // én gang pr. respondent
   const sortedGen = ALL_SYMS.filter(s=>s.t==='gen').map(s=>({...s,pct:n?Math.round(GC[s.v]/n*100):0})).sort((a,b)=>b.pct-a.pct);
   del('gen');
   const genEl = document.getElementById('c-gen');
@@ -363,7 +371,7 @@ function updateAll(docs) {
     ch['gen'] = new Chart(genEl, {
       type:'bar',
       data:{ labels:sortedGen.map(s=>s.v),
-             datasets:[{ data:sortedGen.map(s=>s.pct), backgroundColor:sortedGen.map(s=>COL[s.k]), borderRadius:3 }] },
+             datasets:[{ data:sortedGen.map(s=>s.pct), backgroundColor:sortedGen.map(s=>CT.cat[s.k]), borderRadius:4 }] },
       options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
         plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw}%  (${Math.round(c.raw*n/100)} ud af ${n})`}}},
         scales:{ x:{max:100,ticks:{callback:v=>v+'%',color:CT.tick},grid:{color:CT.grid},
@@ -411,14 +419,14 @@ function updateAll(docs) {
         {
           label: 'Flystøj (gns. debut-år)',
           data: onsetBands.map(b => avgYear(bandStojLists[b])),
-          backgroundColor: 'rgba(42,79,140,.75)',
+          backgroundColor: CT.cat.stoj,
           borderRadius: 3,
           barThickness: 16,
         },
         {
           label: 'Luft/lugt (gns. debut-år)',
           data: onsetBands.map(b => avgYear(bandLuftLists[b])),
-          backgroundColor: 'rgba(176,80,16,.7)',
+          backgroundColor: CT.cat.luft,
           borderRadius: 3,
           barThickness: 16,
         }
@@ -451,8 +459,9 @@ function updateAll(docs) {
     }
   });
 
-  // ── Kronisk disease detail chart (all respondents) ──────────
-  const nAll = docs.length;
+  // ── Kronisk disease detail chart (ansatte + beboere ≥2 år = dem der fik spørgsmålet) ──
+  const kronDocs = docs.filter(kronEligible);
+  const nAll = kronDocs.length;
   const kDetail = KRONISK_ITEMS.map(item => {
     const cnt = docs.reduce((acc, d) =>
       acc + ((d.kronisk||[]).some(v => item.prefix ? v.startsWith(item.full) : v === item.full) ? 1 : 0), 0);
@@ -558,13 +567,13 @@ function updateAll(docs) {
 
 // ── Datalists ─────────────────────────────────────────────────
 function populateDataLists(docs) {
+  // Foreslå kun andres EGNE formuleringer – ikke standardsymptomerne, som allerede er
+  // afkrydsningsfelter. Ellers kan samme symptom blive gemt to gange (afkrydset + tilføjet).
+  const standard = new Set([...ALL_SYMS.map(s => s.v), ...KRONISK_ITEMS.map(k => k.full), 'Ingen relevante diagnoser at angive']);
+  const isStandard = v => standard.has(v) || v.startsWith('Anden kræfttype - diagnosticeret');
   const sets = {stoj:new Set(),luft:new Set(),psyko:new Set(),kronisk:new Set()};
-  docs.forEach(d => {
-    (d.stoj  ||[]).forEach(v=>sets.stoj.add(v));
-    (d.luft  ||[]).forEach(v=>sets.luft.add(v));
-    (d.psyko ||[]).forEach(v=>sets.psyko.add(v));
-    (d.kronisk||[]).forEach(v=>sets.kronisk.add(v));
-  });
+  docs.forEach(d => ['stoj','luft','psyko','kronisk'].forEach(cat =>
+    (d[cat]||[]).forEach(v => { if (!isStandard(v)) sets[cat].add(v); })));
   ['stoj','luft','psyko','kronisk'].forEach(cat => {
     const dl = document.getElementById(`dl-${cat}`);
     if (dl) dl.innerHTML=[...sets[cat]].sort().map(v=>`<option value="${v.replace(/"/g,'&quot;')}">`).join('');
@@ -632,6 +641,158 @@ function mhOddsRatio(strata) {
            se, terms, nTot, used, sumR, sumS };
 }
 
+// ══ Statistik-hjælpere ═══════════════════════════════════════
+// Alle er krydstjekket mod scipy/statsmodels (Fisher, eksakt OR-KI, logistisk regression, WLS).
+const Z95 = 1.96;
+const logChoose = (n, k) => (k < 0 || k > n) ? -Infinity : logGamma(n + 1) - logGamma(k + 1) - logGamma(n - k + 1);
+const logSumExp = arr => { const m = Math.max(...arr); return m === -Infinity ? -Infinity : m + Math.log(arr.reduce((s, v) => s + Math.exp(v - m), 0)); };
+
+// Hypergeometrisk fordeling af celle a i 2×2-tabellen [[a,b],[c,d]] givet marginalerne.
+function hyper2x2(a, b, c, d) {
+  const r1 = a + b, c1 = a + c, N = a + b + c + d;
+  const lo = Math.max(0, c1 - (N - r1)), hi = Math.min(r1, c1), xs = [];
+  for (let x = lo; x <= hi; x++) xs.push(x);
+  return { xs, lw: xs.map(x => logChoose(r1, x) + logChoose(N - r1, c1 - x)), lo, hi };
+}
+// Fishers eksakte test (tosidet): summen af alle tabeller, der er lige så eller mindre sandsynlige.
+// Bruges når Pearsons χ² ikke er gyldig (forventet celletal < 5).
+function fisherExact(a, b, c, d) {
+  const { xs, lw } = hyper2x2(a, b, c, d), tot = logSumExp(lw), pObs = lw[xs.indexOf(a)];
+  return Math.min(1, lw.filter(v => v <= pObs + 1e-7).reduce((s, v) => s + Math.exp(v - tot), 0));
+}
+// Eksakt (betinget) 95 %-konfidensinterval for odds ratio – via den ikke-centrale
+// hypergeometriske fordeling. Gyldigt også med meget små celletal (modsat Woolf-metoden).
+function exactOrCI(a, b, c, d, alpha = 0.05) {
+  const { xs, lw, lo, hi } = hyper2x2(a, b, c, d);
+  const tail = (lpsi, upper) => {
+    const w = xs.map((x, i) => lw[i] + x * lpsi), tot = logSumExp(w);
+    return Math.exp(logSumExp(w.filter((_, i) => upper ? xs[i] >= a : xs[i] <= a)) - tot);
+  };
+  const solve = (f, target) => { let L = -40, H = 40; for (let i = 0; i < 120; i++) { const m = (L + H) / 2; if (f(m) < target) L = m; else H = m; } return Math.exp((L + H) / 2); };
+  return [a === lo ? 0 : solve(l => tail(l, true), alpha / 2),
+          a === hi ? Infinity : solve(l => -tail(l, false), -alpha / 2)];
+}
+// Wilson-interval for en andel k/n (bedre end normalapproksimation ved små n og andele tæt på 0/100 %).
+function wilson(k, n, z = Z95) {
+  if (!n) return [null, null];
+  const p = k / n, z2 = z * z, den = 1 + z2 / n, c = (p + z2 / (2 * n)) / den;
+  const h = z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / den;
+  return [Math.max(0, c - h), Math.min(1, c + h)];
+}
+function invertMatrix(M) {
+  const n = M.length, A = M.map((r, i) => [...r, ...M.map((_, j) => +(i === j))]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-12) return null;
+    [A[c], A[p]] = [A[p], A[c]];
+    const v = A[c][c]; for (let j = 0; j < 2 * n; j++) A[c][j] /= v;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c]; for (let j = 0; j < 2 * n; j++) A[r][j] -= f * A[c][j]; }
+  }
+  return A.map(r => r.slice(n));
+}
+// Logistisk regression (maksimum likelihood via Newton-Raphson/IRLS) på individniveau.
+// X: rækker med 1 (intercept) først. Returnerer null ved manglende konvergens / separation.
+function logisticRegression(X, y) {
+  const n = X.length, p = X[0]?.length || 0;
+  if (n < p + 5 || new Set(y).size < 2) return null;
+  let beta = new Array(p).fill(0), cov = null, ok = false;
+  for (let it = 0; it < 60; it++) {
+    const H = Array.from({ length: p }, () => new Array(p).fill(0)), g = new Array(p).fill(0);
+    for (let i = 0; i < n; i++) {
+      const eta = X[i].reduce((s, v, j) => s + v * beta[j], 0), mu = 1 / (1 + Math.exp(-eta)), w = mu * (1 - mu);
+      for (let j = 0; j < p; j++) { g[j] += X[i][j] * (y[i] - mu); for (let k = 0; k < p; k++) H[j][k] += w * X[i][j] * X[i][k]; }
+    }
+    cov = invertMatrix(H); if (!cov) return null;
+    const step = cov.map(r => r.reduce((s, v, k) => s + v * g[k], 0));
+    beta = beta.map((b, j) => b + step[j]);
+    if (Math.max(...step.map(Math.abs)) < 1e-9) { ok = true; break; }
+  }
+  if (!ok || beta.some(b => !isFinite(b) || Math.abs(b) > 20)) return null;
+  const se = cov.map((r, j) => Math.sqrt(r[j]));
+  return { beta, se, cov, n, p: beta.map((b, j) => chiP((b / se[j]) ** 2, 1)) };
+}
+// Regulariseret ufuldstændig beta-funktion (Numerical Recipes) → Students t-fordeling.
+function betacf(a, b, x) {
+  let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+  if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d; let h = d;
+  for (let m = 1; m <= 200; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d;
+    const del = d * c; h *= del; if (Math.abs(del - 1) < 3e-14) break;
+  }
+  return h;
+}
+function betaInc(a, b, x) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const lbt = logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(1 - x);
+  return x < (a + 1) / (a + b + 2) ? Math.exp(lbt) * betacf(a, b, x) / a : 1 - Math.exp(lbt) * betacf(b, a, 1 - x) / b;
+}
+const tTwoSidedP = (t, df) => betaInc(df / 2, 0.5, df / (df + t * t));
+function tCrit95(df) { let L = 0, H = 200; for (let i = 0; i < 100; i++) { const m = (L + H) / 2; if (tTwoSidedP(m, df) > 0.05) L = m; else H = m; } return (L + H) / 2; }
+
+// Datasæt til logistisk regression: udfald = ≥1 klinisk symptom; afstand = zonens midtpunkt (km).
+// Justeret model: + alder ≥46, (tidl.) ryger, vejtrafikstøj (høj/nogen), bopæl ≥5 år. Komplette svar.
+const LONG_YEARS = new Set(['5-10 år', '5–10 år', 'Over 10 år']);
+function distanceModels(resDocs) {
+  const rows = resDocs.filter(d => BAND_MIDPOINTS[d.dist_band] != null && d.dist_band !== EMPLOYEE_BAND);
+  const y = r => hasSym(r) ? 1 : 0;
+  const crude = logisticRegression(rows.map(r => [1, BAND_MIDPOINTS[r.dist_band]]), rows.map(y));
+  const full = rows.filter(r => ageMid(r) !== null && r.smoking && r.traffic && r.years);
+  const adj = logisticRegression(
+    full.map(r => [1, BAND_MIDPOINTS[r.dist_band], +isOlder(r), +isSmoker(r), +isHighTraffic(r), +LONG_YEARS.has(r.years)]),
+    full.map(y));
+  // OR pr. 5 km med 95 % KI
+  const per5 = m => m && { or: Math.exp(5 * m.beta[1]), lo: Math.exp(5 * (m.beta[1] - Z95 * m.se[1])), hi: Math.exp(5 * (m.beta[1] + Z95 * m.se[1])), p: m.p[1], n: m.n };
+  return { crude, adj, crude5: per5(crude), adj5: per5(adj) };
+}
+// Vægtet lineær regression på zoneniveau, nu med standardfejl, 95 %-KI og p (t-fordeling, df = k-2).
+function wlsInference(pts) {
+  const reg = weightedLinReg(pts); const P = pts.filter(p => p.w > 0 && p.y !== null), k = P.length;
+  if (!reg || k < 3) return reg && { ...reg, k };
+  const sw = P.reduce((s, p) => s + p.w, 0), xm = P.reduce((s, p) => s + p.w * p.x, 0) / sw;
+  const s2 = P.reduce((s, p) => s + p.w * (p.y - (reg.slope * p.x + reg.intercept)) ** 2, 0) / (k - 2);
+  const se = Math.sqrt(s2 / P.reduce((s, p) => s + p.w * (p.x - xm) ** 2, 0)), tc = tCrit95(k - 2);
+  return { ...reg, k, se, lo: reg.slope - tc * se, hi: reg.slope + tc * se, p: se > 0 ? tTwoSidedP(reg.slope / se, k - 2) : null };
+}
+// Samme talformat som resten af siden (punktum som decimaltegn).
+const fmtP = p => p == null ? '–' : p < 0.001 ? '< 0,001' : p.toFixed(p < 0.01 ? 4 : 3);
+const fmtN = (v, d = 2) => v == null ? '–' : !isFinite(v) ? '∞' : v.toFixed(d);
+
+// Forest plot (HTML/CSS, logaritmisk skala) – standardformatet til at sammenligne OR'er med KI.
+// rows: [{ label, sub?, m: {or, lo, hi}, ref?, bold? }]
+function forestPlot(rows, dir = { left:'← lavere odds nær lufthavnen', right:'højere odds nær lufthavnen →' }) {
+  const vals = rows.flatMap(r => r.m && r.m.or != null ? [r.m.or, r.m.lo, r.m.hi] : []).filter(v => v > 0 && isFinite(v));
+  if (!vals.length) return '';
+  const mn = Math.max(0.05, Math.min(1, ...vals)), mx = Math.min(500, Math.max(1, ...vals));
+  const L = Math.log(mn / 1.4), H = Math.log(mx * 1.4);
+  const pos = v => Math.max(0, Math.min(100, (Math.log(Math.max(v, 1e-9)) - L) / (H - L) * 100));
+  const ticks = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].filter(t => Math.log(t) >= L && Math.log(t) <= H);
+  const one = pos(1);
+  const row = r => {
+    const m = r.m, ok = m && m.or != null;
+    const lo = ok ? (m.lo > 0 ? m.lo : 1e-9) : 0, hi = ok ? m.hi : 0;
+    const clipL = ok && lo < Math.exp(L), clipR = ok && (!isFinite(hi) || hi > Math.exp(H));
+    return `<div class="forest-row${r.bold ? ' forest-bold' : ''}">
+      <div class="forest-label">${r.label}${r.sub ? `<small>${r.sub}</small>` : ''}</div>
+      <div class="forest-track"><span class="forest-ref" style="left:${one}%"></span>
+        ${ok ? `<span class="forest-ci${clipL ? ' clip-l' : ''}${clipR ? ' clip-r' : ''}" style="left:${pos(lo)}%;width:${Math.max(.5, pos(isFinite(hi) ? hi : 1e9) - pos(lo))}%"></span>
+               <span class="forest-pt${r.ref ? ' forest-pt-ref' : ''}" style="left:${pos(m.or)}%"></span>`
+             : `<span class="forest-na">ikke estimerbar endnu</span>`}
+      </div>
+      <div class="forest-val">${ok ? `<strong>${fmtN(m.or)}</strong> <span>[${fmtN(m.lo)}; ${fmtN(m.hi)}]</span>` : '–'}</div>
+    </div>`;
+  };
+  return `<div class="forest" role="img" aria-label="Forest plot af odds ratio for hver model">
+    ${rows.map(row).join('')}
+    <div class="forest-row forest-axisrow"><div class="forest-label"></div>
+      <div class="forest-axis">${ticks.map(t => `<span style="left:${pos(t)}%">${t}</span>`).join('')}</div><div class="forest-val"></div></div>
+    <div class="forest-row forest-caption"><div class="forest-label"></div>
+      <div class="forest-dir"><span>${dir.left}</span><span>${dir.right}</span></div><div class="forest-val"></div></div>
+  </div>`;
+}
+
 // ── Scientific analysis ───────────────────────────────────────
 function updateScientific(docs) {
   const resDocs = docs.filter(d => !isEmployee(d));
@@ -661,7 +822,7 @@ function updateScientific(docs) {
       <td class="drate">${d.rate!==null?d.rate.toFixed(1)+'%':'-'}
       ${d.rate!==null&&!small?`<span class="dbar" style="width:${Math.round(d.rate/maxR*80)}px"></span>`:''}</td>
     </tr>`; }).join('')}</tbody></table>
-    ${anySmall?`<div style="font-size:.72rem;color:var(--muted);margin-top:.5rem;line-height:1.5">† Zoner med under ${SMALL_N} svar er statistisk usikre - en enkelt besvarelse rykker raten meget (fx giver 2 svar kun raterne 0 %, 50 % eller 100 %). De indgår kun svagt vægtet i regressionen og bør tolkes med forbehold, indtil der er flere svar fra de yderste zoner.</div>`:''}`;
+    ${anySmall?`<div style="font-size:.72rem;color:var(--muted);margin-top:.5rem;line-height:1.5">† Zoner med under ${SMALL_N} svar er statistisk usikre - en enkelt besvarelse rykker raten meget (fx giver 2 svar kun raterne 0 %, 50 % eller 100 %). Brug intervallerne i grafen nedenfor og den logistiske regression i afsnit 2, som bruger alle svar, frem for de enkelte procenter.</div>`:''}`;
 
   // Gradient note
   const active    = dd.filter(d=>d.n>0);
@@ -673,181 +834,237 @@ function updateScientific(docs) {
     const first=firstZ.rate, last=lastZ.rate;
     doseNote.className = first>last?'notice notice-success':'notice notice-warn';
     doseNote.innerHTML = first>last
-      ? `<strong>Gradient observeret:</strong> Symptomraten falder fra ${first.toFixed(1)} % i ${firstZ.zone} til ${last.toFixed(1)} % i ${lastZ.zone} (kun zoner med ≥3 svar sammenlignes) - understøtter en biologisk plausibel dosis-respons-sammenhæng.`
+      ? `<strong>Gradient observeret:</strong> Symptomraten falder fra ${first.toFixed(1)} % i ${firstZ.zone} til ${last.toFixed(1)} % i ${lastZ.zone} (kun zoner med ≥3 svar sammenlignes). Om faldet er statistisk signifikant, testes i afsnit 2.`
       : `Gradienten er endnu ikke entydig - sandsynligvis pga. få svar i visse zoner.`;
   }
 
-  // Dose bar chart
+  // ── Modeller der bruges af flere afsnit ──────────────────
+  const models = distanceModels(resDocs);
+  const L5 = models.crude5, A5 = models.adj5;
+
+  // ── 1. Dosis-respons-plot: andel pr. zone (95 % Wilson-KI) + logistisk kurve ──
+  const pts = active.map(d => ({ ...d, ci: wilson(d.nS, d.n) }));
+  const maxN = Math.max(...pts.map(d => d.n), 1);
+  const curveX = Array.from({ length: 89 }, (_, i) => 0.5 + i * 0.25); // 0,5–22,5 km
+  const curve = [], bandLo = [], bandHi = [];
+  if (models.crude) {
+    const [b0, b1] = models.crude.beta, V = models.crude.cov;
+    for (const x of curveX) {
+      const eta = b0 + b1 * x, se = Math.sqrt(V[0][0] + x * x * V[1][1] + 2 * x * V[0][1]);
+      const ex = v => 100 / (1 + Math.exp(-v));
+      curve.push({ x, y: ex(eta) }); bandLo.push({ x, y: ex(eta - Z95 * se) }); bandHi.push({ x, y: ex(eta + Z95 * se) });
+    }
+  }
+  const errorBars = {
+    id: 'errorBars',
+    afterDatasetsDraw(chart) {
+      const i = chart.data.datasets.findIndex(ds => ds._ci); if (i < 0) return;
+      const meta = chart.getDatasetMeta(i), ys = chart.scales.y, ctx = chart.ctx;
+      ctx.save(); ctx.strokeStyle = CT.risk(0.85); ctx.lineWidth = 1.6;
+      chart.data.datasets[i]._ci.forEach((ci, j) => {
+        const el = meta.data[j]; if (!el || ci[0] == null) return;
+        const y1 = ys.getPixelForValue(ci[0] * 100), y2 = ys.getPixelForValue(ci[1] * 100);
+        ctx.beginPath(); ctx.moveTo(el.x, y1); ctx.lineTo(el.x, y2);
+        ctx.moveTo(el.x - 5, y1); ctx.lineTo(el.x + 5, y1); ctx.moveTo(el.x - 5, y2); ctx.lineTo(el.x + 5, y2); ctx.stroke();
+      });
+      ctx.restore();
+    }
+  };
   del('dose');
   ch['dose'] = new Chart(document.getElementById('c-dose'), {
-    type:'bar',
-    data:{ labels:active.map(d=>d.zone),
-      datasets:[{ label:'Symptomrate (%)', data:active.map(d=>d.rate??0),
-        backgroundColor:active.map((_,i)=>dark?`rgba(220,70,50,${(1-i/Math.max(active.length-1,1)*.55).toFixed(2)})`:`rgba(192,57,43,${(1-i/Math.max(active.length-1,1)*.65).toFixed(2)})`),
-        borderRadius:4 }] },
-    options:{ responsive:true, maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw?.toFixed(1)}% (n=${active[c.dataIndex]?.n})`}}},
-      scales:{ y:{min:0,max:100,ticks:{callback:v=>v+'%',color:CT.tick},title:{display:true,text:'Andel med ≥1 symptom (%)',font:{size:10},color:CT.tick},grid:{color:CT.grid}},
-               x:{grid:{display:false},ticks:{color:CT.tick}} } }
+    type: 'scatter',
+    data: { datasets: [
+      { label: '95 % KI for kurven', data: bandHi, showLine: true, pointRadius: 0, borderWidth: 0, fill: '+1', backgroundColor: CT.priA(dark ? .16 : .12), order: 3 },
+      { label: '_lo', data: bandLo, showLine: true, pointRadius: 0, borderWidth: 0, fill: false, order: 3 },
+      { label: 'Logistisk model', data: curve, showLine: true, pointRadius: 0, borderColor: CT.pri, borderWidth: 2.5, fill: false, order: 2 },
+      { label: 'Observeret andel pr. zone (± 95 % KI)', data: pts.map(d => ({ x: d.mid, y: d.rate })), _ci: pts.map(d => d.ci),
+        pointRadius: pts.map(d => 4 + 9 * Math.sqrt(d.n / maxN)), pointHoverRadius: pts.map(d => 6 + 9 * Math.sqrt(d.n / maxN)),
+        pointBackgroundColor: pts.map(d => d.n < 5 ? 'transparent' : CT.risk(dark ? .85 : .8)),
+        pointBorderColor: CT.risk(1), pointBorderWidth: 2, order: 1 },
+    ] },
+    plugins: [errorBars],
+    options: { responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
+      plugins: {
+        legend: { position: 'bottom', labels: { color: CT.legend, boxWidth: 12, font: { size: 11 }, filter: i => !i.text.startsWith('_') } },
+        tooltip: { filter: i => i.datasetIndex === 3 || i.datasetIndex === 2,
+          callbacks: { label: c => {
+            if (c.datasetIndex === 2) return ` Model: ${c.parsed.y.toFixed(1)} % ved ${c.parsed.x.toFixed(1)} km`;
+            const d = pts[c.dataIndex];
+            return ` ${d.zone}: ${d.rate.toFixed(1)} % (${d.nS}/${d.n}), 95 % KI ${(d.ci[0] * 100).toFixed(1)}–${(d.ci[1] * 100).toFixed(1)} %`;
+          } } } },
+      scales: {
+        x: { type: 'linear', min: 0, max: 22, ticks: { stepSize: 5, maxRotation: 0, color: CT.tick, callback: v => v + ' km' }, grid: { color: CT.grid },
+             title: { display: true, text: 'Afstand til lufthavnen (zonens midtpunkt)', font: { size: 11 }, color: CT.tick } },
+        y: { min: 0, max: 100, ticks: { callback: v => v + '%', color: CT.tick }, grid: { color: CT.grid },
+             title: { display: true, text: 'Andel med ≥1 symptom', font: { size: 11 }, color: CT.tick } } } }
   });
 
-  // ── 2. Gradient regression across ALL zones ───────────────
-  const regData = active.map(d => ({ x:d.mid, y:d.rate??0, w:d.n }));
-  const reg     = weightedLinReg(regData);
-  const gradEl  = document.getElementById('gradient-body');
-  if (gradEl && reg) {
-    const slopeIcon = reg.slope < 0
-      ? `<svg class="icon" style="color:var(--emp);margin-right:.3rem"><use href="#i-trend-down"/></svg>Faldende`
-      : `<svg class="icon" style="color:var(--kronisk);margin-right:.3rem"><use href="#i-trend-up"/></svg>Stigende`;
+  // ── 2. Logistisk regression: odds pr. 5 km (hovedanalyse) ──
+  const reg = wlsInference(active.map(d => ({ x: d.mid, y: d.rate ?? 0, w: d.n })));
+  const gradEl = document.getElementById('gradient-body');
+  const sigDir = m => !m ? 'na' : m.hi < 1 ? 'down' : m.lo > 1 ? 'up' : 'ns';
+  if (gradEl && L5) {
+    const main = A5 || L5, s = sigDir(main), pctLess = (1 - main.or) * 100;
+    const box = (v, ci, lbl) => `<div class="rr-box"><div class="rr-num" style="color:var(--text)">${v}</div>${ci ? `<div class="rr-lbl" style="margin-bottom:.15rem">${ci}</div>` : ''}<div class="rr-lbl">${lbl}</div></div>`;
+    const adjRows = models.adj ? [
+      ['Afstand (pr. 5 km)', 1, 5], ['Alder ≥ 46 år', 2, 1], ['Ryger / tidligere ryger', 3, 1], ['Vejtrafikstøj (høj/nogen)', 4, 1], ['Bopæl ≥ 5 år', 5, 1],
+    ].map(([lbl, j, k]) => {
+      const b = models.adj.beta[j], se = models.adj.se[j];
+      return `<tr><td class="dzone">${lbl}</td><td class="drate">${fmtN(Math.exp(k * b))}</td><td>[${fmtN(Math.exp(k * (b - Z95 * se)))}; ${fmtN(Math.exp(k * (b + Z95 * se)))}]</td><td>${fmtP(models.adj.p[j])}</td></tr>`;
+    }).join('') : '';
     gradEl.innerHTML = `
       <div class="rr-grid" style="margin-bottom:.9rem">
-        <div class="rr-box">
-          <div class="rr-num" style="color:var(--text);font-size:1.2rem">${reg.slope.toFixed(2)}</div>
-          <div class="rr-lbl">Hældning (%/km)</div>
-        </div>
-        <div class="rr-box">
-          <div class="rr-num" style="color:var(--text);font-size:1.2rem">${(reg.r2*100).toFixed(1)} %</div>
-          <div class="rr-lbl">R² (forklaret varians)</div>
-        </div>
-        <div class="rr-box">
-          <div class="rr-num" style="color:var(--text);font-size:1.2rem">${active.length}</div>
-          <div class="rr-lbl">Zoner med data</div>
-        </div>
+        ${box(fmtN(L5.or), `95 % KI ${fmtN(L5.lo)}–${fmtN(L5.hi)}`, `OR pr. 5 km, ujusteret (n=${L5.n})`)}
+        ${box(A5 ? fmtN(A5.or) : '–', A5 ? `95 % KI ${fmtN(A5.lo)}–${fmtN(A5.hi)}` : '', `OR pr. 5 km, justeret${A5 ? ` (n=${A5.n})` : ''}`)}
+        ${box(fmtP(main.p), '', `p-værdi (${A5 ? 'justeret' : 'ujusteret'})`)}
       </div>
       <div class="rr-interp" style="border-left-color:var(--navy-light)">
-        <span class="status">${slopeIcon}</span> gradient på <strong>${reg.slope.toFixed(2)} procentpoint pr. km</strong> med vægtede mindste kvadraters regression (R² = ${(reg.r2*100).toFixed(1)} %).
-        ${reg.slope<0&&reg.r2>0.5?' <strong>Stærk negativ gradient</strong> - stærkt indicium for dosis-respons-sammenhæng med afstand som eksponering.':reg.slope<0?' Negativ gradient - retning som forventet, men R² kræver flere svar for at styrke signalet.':' Gradienten er endnu ikke negativ - del linket for at indhente svar fra alle zoner.'}
+        ${s === 'down' ? `<span class="status status-pos"><svg class="icon"><use href="#i-check"/></svg>Statistisk signifikant fald med afstand.</span> ` :
+          s === 'up' ? `<span class="status status-warn"><svg class="icon"><use href="#i-alert"/></svg>Symptomerne stiger med afstand.</span> ` :
+          `<span class="status status-warn"><svg class="icon"><use href="#i-clock"/></svg>Endnu ikke statistisk signifikant.</span> `}
+        For hver 5 km længere væk fra lufthavnen er oddsen for at rapportere mindst ét symptom
+        <strong>${pctLess >= 0 ? `${pctLess.toFixed(0)} % lavere` : `${(-pctLess).toFixed(0)} % højere`}</strong>
+        (OR ${fmtN(main.or)}, 95 % KI ${fmtN(main.lo)}–${fmtN(main.hi)}${A5 ? ', justeret for alder, rygning, vejtrafikstøj og bopælstid' : ''}).
+        ${s === 'ns' ? 'Konfidensintervallet indeholder 1,0, så sammenhængen kan endnu skyldes tilfældigheder.' : ''}
+        <div style="margin-top:.55rem;font-size:.84rem;color:var(--muted);border-top:1px solid var(--border);padding-top:.5rem">
+          <strong>Hvorfor er dette hovedanalysen?</strong> Modellen bruger <em>alle</em> beboere og afstanden som et tal (ikke kun yder-zonerne), og den justerer for flere baggrundsfaktorer på én gang. Den er derfor langt mindre følsom over for, at enkelte zoner har få svar.
+        </div>
       </div>
       <details style="margin-top:.9rem">
-        <summary>Regressionsgrundlag (alle zoner)</summary>
+        <summary>Modellen og alle koefficienter</summary>
         <div id="grad-formula-math" class="formula-katex"></div>
-        <div class="formula-num">${active.map(d=>`${d.zone}: rate=${d.rate?.toFixed(1)??'-'}%, n=${d.n}, midpunkt=${d.mid} km`).join('\n')}</div>
-      </details>`;
+        ${models.adj ? `<div style="overflow-x:auto"><table class="dose-table" style="margin-top:.6rem;min-width:420px">
+          <thead><tr><th>Variabel (justeret model)</th><th>OR</th><th>95 % KI</th><th>p</th></tr></thead><tbody>${adjRows}</tbody></table></div>` : ''}
+        <div class="formula-num">Udfald: mindst ét klinisk symptom (ja/nej). Afstand = zonens midtpunkt i km.
+Ujusteret: n = ${L5.n}, β(afstand) = ${models.crude.beta[1].toFixed(4)} pr. km (SE ${models.crude.se[1].toFixed(4)}).
+${A5 ? `Justeret: n = ${A5.n} (svar med alle baggrundsoplysninger), β(afstand) = ${models.adj.beta[1].toFixed(4)} pr. km (SE ${models.adj.se[1].toFixed(4)}).` : 'Justeret model kunne ikke estimeres (for få komplette svar eller fuld adskillelse).'}
+OR pr. 5 km = exp(5·β);  95 % KI = exp(5·(β ± 1,96·SE)).  Estimeret med maksimum likelihood.</div>
+      </details>
+      ${reg && reg.p != null ? `<details style="margin-top:.4rem">
+        <summary>Supplerende: lineær regression på zoneniveau</summary>
+        <div class="formula-num">Hældning = ${reg.slope.toFixed(2)} procentpoint pr. km, 95 % KI [${reg.lo.toFixed(2)}; ${reg.hi.toFixed(2)}], p = ${fmtP(reg.p)}, R² = ${(reg.r2 * 100).toFixed(1)} %.
+Bygger på kun ${reg.k} zonepunkter (vægtet med antal svar), så den har lav statistisk styrke, og R² på så få punkter siger meget lidt.
+Den bruges derfor ikke som hovedanalyse.
+${active.map(d => `${d.zone}: rate=${d.rate?.toFixed(1) ?? '-'}%, n=${d.n}, midtpunkt=${d.mid} km`).join('\n')}</div>
+      </details>` : ''}`;
     renderKatex('grad-formula-math',
-      `\\hat{y}(d) = ${reg.intercept.toFixed(2)} ${reg.slope>=0?'+':''}${reg.slope.toFixed(4)}\\,d \\qquad R^{2} = ${reg.r2.toFixed(4)}`);
+      `\\operatorname{logit} P(\\text{symptom}) = \\beta_0 + \\beta_1\\,\\text{afstand}${A5 ? ' + \\beta_2\\,\\text{alder} + \\beta_3\\,\\text{rygning} + \\beta_4\\,\\text{trafik} + \\beta_5\\,\\text{bopæl}' : ''}`);
   } else if (gradEl) {
-    gradEl.innerHTML = `<div class="notice notice-warn"><svg class="icon" style="color:var(--amber);margin-right:.3rem"><use href="#i-clock"/></svg>Kræver svar fra mindst 2 zoner for at beregne gradienten.</div>`;
+    gradEl.innerHTML = `<div class="notice notice-warn">Kræver flere svar fra mindst to afstandszoner (både med og uden symptomer), før modellen kan beregnes.</div>`;
   }
 
   // ── 3. Odds Ratio (nærzone 1,25–5 km vs. fjernzone 7,5–25 km) ─
-  // NOTE: This is a cross-sectional survey (no prospective follow-up), so the
-  // correct measure is the Odds Ratio (OR), not Relative Risk (RR).
-  // We pool the two nearest resident bands vs. the two farthest so the OR,
-  // the χ²-test (section 4) and the Mantel-Haenszel crude OR (section 6) all
-  // describe the SAME 2×2 table. Using single outermost zones broke here because
-  // the farthest zones currently hold only n≈2 (division by zero).
+  // Tværsnitsundersøgelse → OR (ikke RR). Nær/fjern er samme 2×2-tabel som testen i afsnit 4
+  // og den ujusterede OR i afsnit 6. KI beregnes eksakt (gyldigt også ved små celletal).
   const OR_NEAR = ['1.25-3 km','3-5 km'];
   const OR_FAR  = ['7.5-15 km','15-25 km'];
   const NEAR_LBL = '1,25–5 km', FAR_LBL = '7,5–25 km';
   const exp   = resDocs.filter(d=>OR_NEAR.includes(d.dist_band));
   const unexp = resDocs.filter(d=>OR_FAR.includes(d.dist_band));
-  const a=exp.filter(hasSym).length,   b=exp.length-exp.filter(hasSym).length;
-  const c=unexp.filter(hasSym).length, d2=unexp.length-unexp.filter(hasSym).length;
-  // OR = (a/b) / (c/d) = (a*d) / (b*c)
-  const or = (b>0&&c>0&&d2>0) ? (a*d2)/(b*c) : null;
-  let lo=null,hi=null,se=null;
-  if (or&&a>0&&b>0&&c>0&&d2>0) {
-    se = Math.sqrt(1/a + 1/b + 1/c + 1/d2);
-    lo = Math.exp(Math.log(or) - 1.96*se);
-    hi = Math.exp(Math.log(or) + 1.96*se);
-  }
-  // Keep rr as alias for conclusion section below
+  const a=exp.filter(hasSym).length,   b=exp.length-a;
+  const c=unexp.filter(hasSym).length, d2=unexp.length-c;
+  const or = (b>0&&c>0) ? (a*d2)/(b*c) : null;
+  const okTable = (a+b)>0 && (c+d2)>0 && (a+c)>0 && (b+d2)>0;
+  const [lo, hi] = okTable && or ? exactOrCI(a, b, c, d2) : [null, null];
+  let wLo=null, wHi=null, se=null;
+  if (a>0&&b>0&&c>0&&d2>0) { se = Math.sqrt(1/a+1/b+1/c+1/d2); wLo = Math.exp(Math.log(or)-Z95*se); wHi = Math.exp(Math.log(or)+Z95*se); }
   const rE=(a+b)?a/(a+b):0, rU=(c+d2)?c/(c+d2):0;
-  const rr = or; // use OR as the effect measure throughout
-  const farSmall = (c+d2) < 10; // fjernzonen er stadig tynt besat
-  console.log(`[Results] OR=${or?.toFixed(2)??'N/A'} (nær ${a+b} vs fjern ${c+d2}), KI=[${lo?.toFixed(2)??'-'}, ${hi?.toFixed(2)??'-'}]`);
-  document.getElementById('rr-v').textContent  = or?or.toFixed(2)+'x':'-';
-  document.getElementById('rr-lo').textContent = lo?lo.toFixed(2)+'x':'-';
-  document.getElementById('rr-hi').textContent = hi?hi.toFixed(2)+'x':'-';
+  const rr = or;
+  const farSmall = (c+d2) < 10;
+  document.getElementById('rr-v').textContent  = or!=null ? fmtN(or)+'×' : '–';
+  document.getElementById('rr-lo').textContent = lo!=null ? fmtN(lo)+'×' : '–';
+  document.getElementById('rr-hi').textContent = hi!=null ? fmtN(hi)+(isFinite(hi)?'×':'') : '–';
   document.getElementById('rr-bands').textContent = `${NEAR_LBL} vs. ${FAR_LBL}`;
   const rrI = document.getElementById('rr-interp');
-  if(or&&lo&&hi) {
+  if (or!=null && lo!=null) {
     const sigBadge = lo>1
-      ? `<span class="status status-pos"><svg class="icon"><use href="#i-check"/></svg>statistisk signifikant</span> - KI inkluderer ikke 1,0.`
-      : `KI inkluderer 1,0 - kræver flere svar for signifikans.`;
-    rrI.innerHTML=`Beboere i <strong>nærzonen (${NEAR_LBL})</strong> har <strong>${or.toFixed(2)} gange højere odds</strong> for helbredssymptomer end beboere i <strong>fjernzonen (${FAR_LBL})</strong>. 95 % KI: [${lo.toFixed(2)}; ${hi.toFixed(2)}] - ${sigBadge}
-      ${farSmall?`<div style="margin-top:.5rem"><span class="status status-warn"><svg class="icon"><use href="#i-alert"/></svg>Bred usikkerhed:</span> fjernzonen har kun ${c+d2} svar, så konfidensintervallet er meget bredt. Punktestimatet er robust (se confounderjustering), men flere svar fra &gt; 7,5 km vil indsnævre intervallet.</div>`:''}
-      <div style="margin-top:.55rem;font-size:.79rem;color:var(--muted);border-top:1px solid var(--border);padding-top:.45rem">
-        <strong>Hvorfor OR og ikke RR?</strong> Da dette er en tværsnitsundersøgelse (cross-sectional) uden prospektiv opfølgning, kan vi ikke beregne incidens over tid - og dermed ikke den klassiske Relativ Risiko. Odds Ratio er det korrekte mål her. OR ≈ RR, når udfaldet er sjældent (&lt;10 %), men er statistisk præcis uanset prævalens. Dette er samme 2×2-tabel som χ²-testen nedenfor.
+      ? `<span class="status status-pos"><svg class="icon"><use href="#i-check"/></svg>statistisk signifikant</span> – intervallet indeholder ikke 1,0.`
+      : `<span class="status status-warn"><svg class="icon"><use href="#i-clock"/></svg>ikke signifikant endnu</span> – intervallet indeholder 1,0.`;
+    rrI.innerHTML=`Beboere i <strong>nærzonen (${NEAR_LBL})</strong> har <strong>${fmtN(or)} gange så høj odds</strong> for at rapportere helbredssymptomer som beboere i <strong>fjernzonen (${FAR_LBL})</strong>. Eksakt 95 % KI: ${fmtN(lo)}–${fmtN(hi)} – ${sigBadge}
+      ${farSmall?`<div style="margin-top:.5rem"><span class="status status-warn"><svg class="icon"><use href="#i-alert"/></svg>Bred usikkerhed:</span> fjernzonen har kun ${c+d2} svar. Brug den logistiske regression (afsnit 2), som bruger alle svar, som hovedresultat.</div>`:''}
+      <div style="margin-top:.55rem;font-size:.84rem;color:var(--muted);border-top:1px solid var(--border);padding-top:.5rem">
+        <strong>Hvorfor OR og ikke RR?</strong> Dette er en tværsnitsundersøgelse uden opfølgning over tid, så den klassiske relative risiko kan ikke beregnes. Odds ratio er det passende mål; den ligner RR, når udfaldet er sjældent, men er større end RR, når udfaldet er hyppigt, som her.
       </div>`;
   } else if(!(a+b)||!(c+d2))
     rrI.innerHTML=`Mangler svar fra <em>nær- eller fjernzonen</em> for at beregne OR. Nær (${NEAR_LBL}): n=${a+b} &nbsp;|&nbsp; Fjern (${FAR_LBL}): n=${c+d2}.`;
   else
-    rrI.innerHTML=`Nær (${NEAR_LBL}): ${(rE*100).toFixed(1)} % (n=${a+b}) &nbsp;|&nbsp; Fjern (${FAR_LBL}): ${(rU*100).toFixed(1)} % (n=${c+d2}). Kræver ≥1 med og ≥1 uden symptom i begge zoner for et OR-punktestimat.`;
+    rrI.innerHTML=`Nær (${NEAR_LBL}): ${(rE*100).toFixed(1)} % (n=${a+b}) &nbsp;|&nbsp; Fjern (${FAR_LBL}): ${(rU*100).toFixed(1)} % (n=${c+d2}). Kræver mindst én med og én uden symptomer i begge zoner for et OR-estimat.`;
 
   renderKatex('rr-formula-math',
-    `\\text{OR} = \\dfrac{a/b}{c/d} = \\dfrac{a \\cdot d}{b \\cdot c} \\\\[0.5em]` +
-    `\\text{SE}(\\ln\\text{OR}) = \\sqrt{\\dfrac{1}{a}+\\dfrac{1}{b}+\\dfrac{1}{c}+\\dfrac{1}{d}} \\\\[0.4em]` +
-    `\\text{KI}_{95\\%} = \\exp\\!\\left(\\ln\\text{OR} \\pm 1{,}96\\cdot\\text{SE}(\\ln\\text{OR})\\right)`
-  );
+    `\\text{OR} = \\dfrac{a/b}{c/d} = \\dfrac{a \\cdot d}{b \\cdot c}`);
   document.getElementById('rr-formula').textContent=
-    `2×2-tabel (samme som χ²-testen):\n`+
+    `2×2-tabel (samme som testen i afsnit 4):\n`+
     `                    Symptom   Ingen\n`+
     `  Nær (${NEAR_LBL}):   a = ${a}       b = ${b}   (n=${a+b})\n`+
     `  Fjern (${FAR_LBL}):  c = ${c}       d = ${d2}   (n=${c+d2})\n\n`+
-    `OR = (a×d) / (b×c) = (${a}×${d2}) / (${b}×${c}) = ${or?or.toFixed(4):'-'}\n`+
-    (se?`SE(ln OR) = √(1/${a}+1/${b}+1/${c}+1/${d2}) = ${se.toFixed(4)}\n95 % KI = [${lo?.toFixed(4)}, ${hi?.toFixed(4)}]`:'Behov for ≥1 med og ≥1 uden symptom i begge zoner (a,b,c,d > 0).');
+    `OR = (a×d) / (b×c) = (${a}×${d2}) / (${b}×${c}) = ${or!=null?or.toFixed(4):'-'}\n\n`+
+    `Eksakt (betinget) 95 % KI = [${lo!=null?lo.toFixed(4):'-'}; ${hi!=null?(isFinite(hi)?hi.toFixed(4):'∞'):'-'}]\n`+
+    `  Beregnet ud fra den ikke-centrale hypergeometriske fordeling – gyldig også ved små celletal.\n`+
+    (se?`Til sammenligning, Woolf (normalapproksimation): SE(ln OR) = √(1/a+1/b+1/c+1/d) = ${se.toFixed(4)},\n  95 % KI = [${wLo.toFixed(4)}; ${wHi.toFixed(4)}] – upålidelig når en celle er lille.`:'');
 
-  // ── 4. Chi-squared (nærmeste 2 beboerbånd vs fjerneste 2) ─
-  const nearBands = ['1.25-3 km','3-5 km'];
-  const farBands  = ['7.5-15 km','15-25 km'];
-  const near = resDocs.filter(d=>nearBands.includes(d.dist_band));
-  const far  = resDocs.filter(d=>farBands.includes(d.dist_band));
-  const cA=near.filter(hasSym).length, cB=near.length-cA;
-  const cC=far.filter(hasSym).length,  cD=far.length-cC;
-  const cN=cA+cB+cC+cD;
+  // ── 4. Signifikanstest: Fisher (eksakt) når χ² ikke er gyldig ─
+  const cA=a, cB=b, cC=c, cD=d2, cN=a+b+c+d2;
   const denom=(cA+cB)*(cC+cD)*(cA+cC)*(cB+cD);
   const chi2=cN>0&&denom>0?cN*Math.pow(cA*cD-cB*cC,2)/denom:0;
-  const pv=chiP(chi2,1);
-  console.log(`[Results] χ²=${chi2.toFixed(3)}, p=${pv.toFixed(6)}, n=${cN}`);
-  document.getElementById('chi-v').textContent=chi2.toFixed(2);
-  document.getElementById('chi-p').textContent=pFmt(pv);
+  const pPearson = denom>0 ? chiP(chi2,1) : null;
+  const minExp = denom>0 ? Math.min((cA+cB)*(cA+cC), (cA+cB)*(cB+cD), (cC+cD)*(cA+cC), (cC+cD)*(cB+cD)) / cN : null;
+  const pFisher = denom>0 ? fisherExact(cA,cB,cC,cD) : null;
+  const useFisher = minExp != null && minExp < 5;
+  const pv = useFisher ? pFisher : pPearson;
+  document.getElementById('chi-v').textContent = denom>0 ? chi2.toFixed(2) : '–';
+  document.getElementById('chi-p').textContent = pv!=null ? fmtP(pv) : '–';
+  document.getElementById('chi-df').textContent = denom>0 ? (useFisher ? 'Fisher' : 'Pearson χ²') : '–';
   const verd=document.getElementById('chi-verdict');
   const ic = name => `<svg class="icon icon-lg"><use href="#i-${name}"/></svg>`;
-  if(cN<10) verd.innerHTML=`<div class="verdict verdict-ns"><span class="status status-pending">${ic('clock')}</span> <span><strong>Lille datamængde (n=${cN})</strong><br>Del linket for at samle svar fra nær- og fjernzone.</span></div>`;
-  else if(pv<0.001) verd.innerHTML=`<div class="verdict verdict-sig"><span class="status status-pos">${ic('check')}</span> <span><strong>Vi forkaster H₀ (p &lt; 0,001)</strong><br>Stærkt statistisk signifikant.</span></div>`;
-  else if(pv<0.05)  verd.innerHTML=`<div class="verdict verdict-sig"><span class="status status-pos">${ic('check')}</span> <span><strong>Vi forkaster H₀ (p = ${pFmt(pv)})</strong><br>Statistisk signifikant sammenhæng.</span></div>`;
-  else              verd.innerHTML=`<div class="verdict verdict-ns"><span class="status status-warn">${ic('alert')}</span> <span><strong>H₀ kan endnu ikke forkastes (p = ${pFmt(pv)})</strong><br>Endnu for få svar.</span></div>`;
+  const why = useFisher ? `<br><small>Mindste forventede celletal er ${minExp.toFixed(1)} (&lt; 5), så Pearsons χ² er ikke gyldig her. Derfor bruges Fishers eksakte test. Til sammenligning ville Pearsons χ² give p ${pPearson<0.001?'&lt; 0,001':'= '+fmtP(pPearson)}.</small>` : '';
+  if (pv==null || cN<10) verd.innerHTML=`<div class="verdict verdict-ns"><span class="status status-pending">${ic('clock')}</span> <span><strong>For lille datamængde (n=${cN})</strong><br>Der mangler svar fra nær- og/eller fjernzonen.</span></div>`;
+  else if(pv<0.05) verd.innerHTML=`<div class="verdict verdict-sig"><span class="status status-pos">${ic('check')}</span> <span><strong>H₀ forkastes (p ${pv<0.001?'&lt; 0,001':'= '+fmtP(pv)})</strong><br>Symptomandelen er statistisk signifikant forskellig mellem nær- og fjernzonen.${why}</span></div>`;
+  else verd.innerHTML=`<div class="verdict verdict-ns"><span class="status status-warn">${ic('alert')}</span> <span><strong>H₀ kan ikke forkastes (p = ${fmtP(pv)})</strong><br>Forskellen er endnu ikke statistisk signifikant.${why}</span></div>`;
   const rNear=(cA+cB)?`${(cA/(cA+cB)*100).toFixed(1)} %`:'-';
   const rFar =(cC+cD)?`${(cC/(cC+cD)*100).toFixed(1)} %`:'-';
   renderKatex('chi-formula-math',
-    `\\chi^{2} = \\dfrac{N\\,(ad - bc)^{2}}{(a+b)(c+d)(a+c)(b+d)} \\qquad \\text{df} = 1`
-  );
+    `\\chi^{2} = \\dfrac{N\\,(ad - bc)^{2}}{(a+b)(c+d)(a+c)(b+d)} \\qquad \\text{df} = 1`);
   document.getElementById('chi-tbl').innerHTML=`<table class="dose-table"><thead><tr>
     <th></th><th>Symptomer: Ja</th><th>Symptomer: Nej</th><th>I alt</th><th>Rate</th></tr></thead><tbody>
     <tr><td class="dzone">Nær (1,25–5 km) <small style="color:var(--muted)">a, b</small></td><td>${cA}</td><td>${cB}</td><td>${cA+cB}</td><td class="drate">${rNear}</td></tr>
     <tr><td class="dzone">Fjern (7,5–25 km) <small style="color:var(--muted)">c, d</small></td><td>${cC}</td><td>${cD}</td><td>${cC+cD}</td><td class="drate">${rFar}</td></tr>
     <tr style="font-weight:600"><td>I alt N</td><td>${cA+cC}</td><td>${cB+cD}</td><td>${cN}</td><td></td></tr>
     </tbody></table>
-    <div class="formula-num">a = ${cA},  b = ${cB},  c = ${cC},  d = ${cD},  N = ${cN}\nχ² = ${chi2.toFixed(4)},  p = ${pv<0.001?'< 0,001':pv.toFixed(6)}</div>`;
+    <div class="formula-num">a = ${cA},  b = ${cB},  c = ${cC},  d = ${cD},  N = ${cN}
+Pearsons χ² = ${chi2.toFixed(4)},  p = ${pPearson!=null?pPearson.toPrecision(4):'-'}
+Mindste forventede celletal = ${minExp!=null?minExp.toFixed(2):'-'}  (χ² kræver ≥ 5)
+Fishers eksakte test (tosidet): p = ${pFisher!=null?pFisher.toPrecision(4):'-'}
+Anvendt: ${useFisher?'Fisher':'Pearson χ²'}</div>`;
 
   // ── 5. Conclusion ─────────────────────────────────────────
-  const withD=dd.filter(d=>d.n>=3);
-  const hasGrad=withD.length>=2&&withD[0].rate>withD[withD.length-1].rate;
-  const rrStr=rr?rr.toFixed(2):'-';
-  const kiStr=(lo&&hi)?`[${lo.toFixed(2)}-${hi.toFixed(2)}]`:'[-]';
+  const main = A5 || L5;
+  const lrSig = !!(main && main.hi < 1);
+  const nfSig = pv != null && pv < 0.05 && or > 1;
+  const change = (L5 && A5) ? (A5.or / L5.or - 1) * 100 : null; // ændring på OR-skalaen (change-in-estimate)
+  const strong = lrSig && nfSig;
+  window.__resultStats = { n, crude5: L5, adj5: A5, or, exactCI: [lo, hi], woolfCI: [wLo, wHi], chi2, pPearson, pFisher, minExp, useFisher, wls: reg && { slope: reg.slope, lo: reg.lo, hi: reg.hi, p: reg.p, r2: reg.r2 } };
   document.getElementById('concl-body').innerHTML=`
-  <p style="color:var(--muted);font-size:.88rem;line-height:1.8;margin-bottom:1rem">Analysen af <strong>${n} beboerrespondenter</strong> viser:</p>
+  <p style="color:var(--muted);font-size:.92rem;line-height:1.8;margin-bottom:1rem">Analysen af <strong>${n} beboerrespondenter</strong> viser:</p>
   <div class="concl-grid">
-    <div class="concl-item" style="background:${dark?'rgba(255,255,255,.07)':'rgba(0,0,0,.04)'}"><div class="concl-n" style="color:${dark?'#7ab4e8':'#2a4f8c'}">1.</div>
-      <div style="font-weight:600;margin-bottom:.25rem;font-size:.87rem;color:${dark?'#dce4f0':'inherit'}">Dosis-respons</div>
-      <div class="concl-desc" style="color:${dark?'#9aaabb':'inherit'}">${hasGrad?`Gradient fra ${withD[0].rate.toFixed(1)} % i ${withD[0].zone} til ${withD[withD.length-1].rate.toFixed(1)} % i ${withD[withD.length-1].zone} (zoner med ≥3 svar) - Bradford Hill-overensstemmelse.`:'Gradienten er under dannelse.'}</div>
+    <div class="concl-item"><div class="concl-n">1.</div>
+      <div style="font-weight:600;margin-bottom:.25rem;font-size:.95rem;color:var(--text)">Afstand og symptomer</div>
+      <div class="concl-desc">${main ? `OR ${fmtN(main.or)} pr. 5 km (95 % KI ${fmtN(main.lo)}–${fmtN(main.hi)}, p ${main.p<0.001?'< 0,001':'= '+fmtP(main.p)})${A5?', justeret':''}. ${lrSig?'Færre symptomer jo længere væk – statistisk signifikant.':'Endnu ikke statistisk signifikant.'}` : 'Kræver flere svar.'}</div>
     </div>
-    <div class="concl-item" style="background:${dark?'rgba(255,255,255,.07)':'rgba(0,0,0,.04)'}"><div class="concl-n" style="color:${dark?'#7ab4e8':'#2a4f8c'}">2.</div>
-      <div style="font-weight:600;margin-bottom:.25rem;font-size:.87rem;color:${dark?'#dce4f0':'inherit'}">Lineær gradient</div>
-      <div class="concl-desc" style="color:${dark?'#9aaabb':'inherit'}">${reg?`Hældning = ${reg.slope.toFixed(2)} %/km, R² = ${(reg.r2*100).toFixed(1)} % (${active.length} zoner).`:'Kræver svar fra ≥2 zoner.'}</div>
+    <div class="concl-item"><div class="concl-n">2.</div>
+      <div style="font-weight:600;margin-bottom:.25rem;font-size:.95rem;color:var(--text)">Nær vs. fjern</div>
+      <div class="concl-desc">${or!=null && lo!=null ? `OR ${fmtN(or)} (eksakt 95 % KI ${fmtN(lo)}–${fmtN(hi)}). ${useFisher?'Fishers test':'χ²-test'}: p ${pv<0.001?'< 0,001':'= '+fmtP(pv)}. ${nfSig?'Signifikant forskel.':'Endnu ikke signifikant.'}` : 'Kræver svar fra begge zoner.'}</div>
     </div>
-    <div class="concl-item" style="background:${dark?'rgba(255,255,255,.07)':'rgba(0,0,0,.04)'}"><div class="concl-n" style="color:${dark?'#7ab4e8':'#2a4f8c'}">3.</div>
-      <div style="font-weight:600;margin-bottom:.25rem;font-size:.87rem;color:${dark?'#dce4f0':'inherit'}">OR &amp; χ²-test</div>
-      <div class="concl-desc" style="color:${dark?'#9aaabb':'inherit'}">OR = ${rrStr} ${kiStr}. χ² = ${chi2.toFixed(2)}, p ${pv<0.001?'< 0,001':'= '+pFmt(pv)}. ${pv<0.05?'H₀ forkastes.':'Endnu ikke signifikant.'}</div>
+    <div class="concl-item"><div class="concl-n">3.</div>
+      <div style="font-weight:600;margin-bottom:.25rem;font-size:.95rem;color:var(--text)">Confounding</div>
+      <div class="concl-desc">${change!=null ? `Justering for alder, rygning, vejtrafikstøj og bopælstid ændrer afstandseffekten med ${Math.abs(change).toFixed(0)} % (OR ${fmtN(L5.or)} → ${fmtN(A5.or)}). ${Math.abs(change)<=10?'De målte baggrundsfaktorer forklarer ikke mønsteret.':'Baggrundsfaktorerne forklarer en del af mønsteret.'}` : 'Kræver flere komplette svar.'}</div>
     </div>
   </div>
   <div class="notice notice-warn" style="margin:0">
-    <strong>Anbefaling:</strong> Disse fund ${hasGrad&&pv<0.05?'opfylder flere af Bradford Hill-kriterierne for kausal sammenhæng':'er under dannelse - fortsæt dataindsamlingen'}.
-    ${hasGrad&&pv<0.05
-      ? `De bør fremsendes til <strong>Miljøstyrelsen</strong> og <strong>Styrelsen for Patientsikkerhed</strong> med krav om en officiel, registerbaseret epidemiologisk undersøgelse af lufthavnsnære beboeres helbredsstatus - herunder kobling til CPR-registret og Landspatientregisteret.`
-      : `Når datamaterialet er tilstrækkeligt, bør det fremsendes til <strong>Miljøstyrelsen</strong> og <strong>Styrelsen for Patientsikkerhed</strong>.`}
-    ${n<50?' <em>Del linket - jo flere svar, jo stærkere evidens.</em>':''}
+    <strong>Anbefaling:</strong>
+    ${strong
+      ? `Data viser en statistisk signifikant sammenhæng mellem afstand til lufthavnen og selvrapporterede symptomer, som består efter justering for de målte baggrundsfaktorer – i overensstemmelse med Bradford Hills dosis-respons-kriterium. En borgerundersøgelse kan ikke alene bevise årsagssammenhæng (selvudvalgte deltagere og selvrapporterede symptomer), men resultaterne begrunder en officiel undersøgelse. De bør fremsendes til <strong>Miljøstyrelsen</strong> og <strong>Styrelsen for Patientsikkerhed</strong> med krav om en registerbaseret epidemiologisk undersøgelse af lufthavnsnære beboeres helbred – herunder kobling til CPR-registret og Landspatientregisteret.`
+      : `Resultaterne er endnu ikke statistisk robuste på alle punkter – fortsæt dataindsamlingen. Når datamaterialet er tilstrækkeligt, bør det fremsendes til <strong>Miljøstyrelsen</strong> og <strong>Styrelsen for Patientsikkerhed</strong>.`}
+    ${n<50?' <em>Del linket – jo flere svar, jo stærkere evidens.</em>':''}
   </div>`;
 }
 
@@ -953,8 +1170,9 @@ function updateConfounders(docs) {
     }
     if (!crudeOR) return `<span class="status status-pending">${ic('clock')}Mangler ujusteret OR</span>`;
     const change = (mh.or - crudeOR) / crudeOR;
-    if (mh.or > 1.2 && Math.abs(change) <= 0.25)
-      return `<span class="status status-pos">${ic('check')}Effekt robust - confounding usandsynlig</span>`;
+    // Konventionel "change-in-estimate"-grænse: ≤10 % ændring = ingen væsentlig confounding.
+    if (mh.or > 1.2 && Math.abs(change) <= 0.10)
+      return `<span class="status status-pos">${ic('check')}Effekt robust – ændres ${Math.abs(change*100).toFixed(0)} %</span>`;
     if (mh.or > 1.2)
       return `<span class="status status-pos">${ic('check')}Effekt består (justeret ${change>0?'+':''}${(change*100).toFixed(0)} %)</span>`;
     return `<span class="status status-warn">${ic('alert')}Effekt svækkes ved justering</span>`;
@@ -971,18 +1189,16 @@ function updateConfounders(docs) {
 
   const mhEl = document.getElementById('mh-body');
   if (mhEl) {
-    // Nøgletal: vis den stærkeste justerede OR der kan beregnes - fuldt justeret hvis
-    // fjernzonen tillader det, ellers aldersjusteret (altid tilgængelig).
+    // Kan den fuldt justerede model beregnes med det nuværende fjern-sample?
     const fullOk = !!(fullMH && fullMH.or !== null);
-    const headMH  = fullOk ? fullMH : ageMH;
-    const headLbl = fullOk ? 'Fuldt justeret OR' : 'Aldersjusteret OR';
-    const headCi  = fullOk ? '95 % KI (fuldt just.)' : '95 % KI (aldersjust.)';
     mhEl.innerHTML = `
-      <div class="rr-grid" style="margin-bottom:.9rem">
-        <div class="rr-box"><div class="rr-num">${fmtOR(crude)}</div><div class="rr-lbl">Ujusteret OR</div></div>
-        <div class="rr-box"><div class="rr-num">${fmtOR(headMH)}</div><div class="rr-lbl">${headLbl}</div></div>
-        <div class="rr-box"><div class="rr-num" style="font-size:1rem">${fmtCI(headMH)}</div><div class="rr-lbl">${headCi}</div></div>
-      </div>
+      ${forestPlot([
+        { label:'Ujusteret', sub:'Nær vs. fjern', m:crude, ref:true },
+        { label:'Justeret for alder', m:ageMH },
+        { label:'Justeret for rygning', m:smMH },
+        { label:'Justeret for vejtrafikstøj', m:trMH },
+        { label:'Fuldt justeret', sub:'Alle tre faktorer', m:fullMH, bold:true },
+      ])}
       <table class="dose-table" style="margin-bottom:1rem">
         <thead><tr><th>Model</th><th>OR</th><th>95 % KI</th><th>n</th><th>Fortolkning</th></tr></thead>
         <tbody>
@@ -994,7 +1210,8 @@ function updateConfounders(docs) {
         </tbody>
       </table>
       <div class="rr-interp" style="border-left-color:var(--navy-light)">
-        <strong>Sådan læses tabellen:</strong> Den <strong>ujusterede</strong> OR er odds ratio for symptomer nær vs. fjern lufthavnen, uden hensyn til baggrundsfaktorer. De justerede rækker pooler den <em>samme</em> nær-vs-fjern-sammenligning <em>inden for</em> strata af hver confounder (Mantel-Haenszel), så fx en skæv aldersfordeling mellem nær- og fjernzone ikke kan skabe et falsk signal. <strong>Forbliver den justerede OR tæt på den ujusterede og stadig &gt; 1, er mønsteret ikke forklaret af confounding.</strong> Falder OR derimod mod 1,0 ved justering, forklarede confounderen en del af effekten. Nøgletallene øverst viser den ujusterede OR ved siden af ${fullOk ? `den <strong>fuldt justerede</strong> (alle tre confoundere på én gang)` : `den <strong>aldersjusterede</strong> (alder er den vigtigste confounder for kræft og hjerte-kar)`} OR.${fullOk ? '' : ` En <em>fuldt</em> justeret model kræver flere svar fra fjernzonen (nu n=${FAR_T}), før den kan beregnes pålideligt.`}
+        <strong>Sådan læses tabellen:</strong> Den <strong>ujusterede</strong> OR er odds ratio for symptomer nær vs. fjern lufthavnen, uden hensyn til baggrundsfaktorer. De justerede rækker pooler den <em>samme</em> nær-vs-fjern-sammenligning <em>inden for</em> strata af hver confounder (Mantel-Haenszel), så fx en skæv aldersfordeling mellem nær- og fjernzone ikke kan skabe et falsk signal. <strong>Forbliver den justerede OR tæt på den ujusterede og stadig &gt; 1, er mønsteret ikke forklaret af confounding.</strong> Falder OR derimod mod 1,0 ved justering, forklarede confounderen en del af effekten. ${crude.or!=null?'I diagrammet øverst er hver model et punkt med sit 95 %-konfidensinterval på logaritmisk skala; den lodrette linje ved 1,0 betyder "ingen forskel".':''}${fullOk ? '' : ` En <em>fuldt</em> justeret model kræver flere svar fra fjernzonen (nu n=${FAR_T}), før den kan beregnes.`}
+        <div style="margin-top:.55rem;font-size:.84rem;border-top:1px solid var(--border);padding-top:.5rem">Intervallerne her er normalapproksimationer, og med kun ${FAR_T} svar i fjernzonen er de brede og usikre. Den logistiske regression i afsnit 2 justerer for de samme faktorer ved at bruge <em>alle</em> svar og er hovedanalysen.</div>
       </div>
       <details style="margin-top:.9rem">
         <summary>Beregningsgrundlag - Mantel-Haenszel-formel og strata</summary>
@@ -1024,67 +1241,42 @@ function updateConfounders(docs) {
     }
   }
 
-  // ══ Del B: Stratificeret gradient (afstandsmønster pr. undergruppe) ══
-  function gradient(subset) {
-    const active = RES_BANDS.map(zone => {
-      const sub = subset.filter(d => d.dist_band === zone);
-      const nS  = sub.filter(hasSym).length;
-      return { zone, n: sub.length, rate: sub.length ? nS / sub.length * 100 : null,
-               mid: BAND_MIDPOINTS[zone] };
-    }).filter(d => d.n >= 2);
-    const reg = weightedLinReg(active.map(d => ({ x: d.mid, y: d.rate ?? 0, w: d.n })));
-    return { active, reg, n: subset.length };
-  }
-
-  const gAll    = gradient(resDocs);
-  const gSmoke  = gradient(neverSmoke);
-  const gTraff  = gradient(noHighTraff);
-  const gYoung  = gradient(younger);
-  const gOld    = gradient(older);
-  const gClean  = gradient(cleanSubset);
-
-  // Verdict cell HTML for a stratum vs the unadjusted reference
-  function verdictCell(g, label, minN = 10) {
-    const ic = name => `<svg class="icon" style="margin-right:.3rem"><use href="#i-${name}"/></svg>`;
-    if (!g.reg || g.active.length < 2 || g.n < minN)
-      return `<span class="status status-pending">${ic('clock')}For få svar (n=${g.n})</span>`;
-    if (g.reg.slope < 0)
-      return `<span class="status status-pos">${ic('check')}Signal bevaret - ${label} ikke forklaring</span>`;
-    return `<span class="status status-warn">${ic('alert')}Svagere signal i denne stratum</span>`;
-  }
-
-  function row(label, sublabel, g, verdictHtml, isHeader=false) {
-    return `<tr${isHeader?' style="border-top:2px solid var(--border)"':''}>
-      <td class="dzone">${isHeader?'<strong>':''}${label}${isHeader?'</strong>':''}${sublabel?`<br><small style="font-weight:400;color:var(--muted)">${sublabel}</small>`:''}</td>
-      <td>${g.n}</td>
-      <td class="drate">${g.reg ? g.reg.slope.toFixed(2)+' %/km' : '-'}</td>
-      <td>${g.reg ? (g.reg.r2*100).toFixed(1)+' %' : '-'}</td>
-      <td style="font-size:.79rem">${verdictHtml}</td>
-    </tr>`;
-  }
-
+  // ══ Del B: Afstandseffekt pr. undergruppe (logistisk regression i hver gruppe) ══
+  // Samme model som hovedanalysen (afsnit 2), men kørt separat i hver undergruppe.
+  // Erstatter den tidligere lineære hældning over 5 zonepunkter, som ikke kunne testes meningsfuldt.
+  const sub5 = subset => distanceModels(subset).crude5;
+  const groups = [
+    { label:"Alle beboere", sub:"Reference", g:sub5(resDocs), n:resDocs.length, ref:true },
+    { label:"Aldrigrygere", g:sub5(neverSmoke), n:neverSmoke.length },
+    { label:"Ingen/lav vejtrafikstøj", g:sub5(noHighTraff), n:noHighTraff.length },
+    { label:"Yngre (<46 år)", g:sub5(younger), n:younger.length },
+    { label:"Ældre (≥46 år)", g:sub5(older), n:older.length },
+    { label:"Aldrigrygere uden trafikstøj", sub:"Begge dele", g:sub5(cleanSubset), n:cleanSubset.length, bold:true },
+  ];
+  const ic2 = name => `<svg class="icon" style="margin-right:.3rem"><use href="#i-${name}"/></svg>`;
+  const verdictB = x => {
+    if (x.ref) return '<span style="color:var(--muted)">Referencelinje</span>';
+    if (!x.g || x.n < 20) return `<span class="status status-pending">${ic2("clock")}For få svar (n=${x.n})</span>`;
+    if (x.g.hi < 1) return `<span class="status status-pos">${ic2("check")}Signifikant fald med afstand</span>`;
+    if (x.g.or < 1) return `<span class="status status-warn">${ic2("clock")}Samme retning, men usikkert</span>`;
+    return `<span class="status status-warn">${ic2("alert")}Intet fald i denne gruppe</span>`;
+  };
   el.innerHTML = `
+    ${forestPlot(groups.map(x => ({ label:x.label, sub:x.sub, m:x.g, ref:x.ref, bold:x.bold })),
+      { left:"← færre symptomer længere væk", right:"flere symptomer længere væk →" })}
     <table class="dose-table" style="margin-bottom:1rem">
-      <thead><tr>
-        <th>Undergruppe</th>
-        <th>n</th>
-        <th>Hældning</th>
-        <th>R²</th>
-        <th>Fortolkning</th>
-      </tr></thead>
+      <thead><tr><th>Undergruppe</th><th>n</th><th>OR pr. 5 km</th><th>95 % KI</th><th>Fortolkning</th></tr></thead>
       <tbody>
-        ${row('Alle beboere (ujusteret)', '', gAll, '<span style="color:var(--muted)">Referencelinje</span>')}
-        ${row('Aldrigrygere kun', '', gSmoke, verdictCell(gSmoke, 'rygning'))}
-        ${row('Ingen/lav vejtrafikstøj', '', gTraff, verdictCell(gTraff, 'trafikstøj'))}
-        ${row('Yngre (<46 år)', 'Lavere baggrundsrisiko for kræft/CV', gYoung, verdictCell(gYoung, 'alder'))}
-        ${row('Ældre (≥46 år)', 'Højere baggrundsrisiko for kræft/CV', gOld, verdictCell(gOld, 'alder'))}
-        ${row('Dobbelt-justeret', 'Aldrigrygere + ingen/lav trafikstøj', gClean, verdictCell(gClean, 'samlet'), true)}
+        ${groups.map(x => `<tr${x.bold?' style="border-top:2px solid var(--border)"':''}>
+          <td class="dzone">${x.bold?"<strong>":""}${x.label}${x.bold?"</strong>":""}</td><td>${x.n}</td>
+          <td class="drate">${x.g?fmtN(x.g.or):"–"}</td><td>${x.g?`[${fmtN(x.g.lo)}; ${fmtN(x.g.hi)}]`:"–"}</td>
+          <td style="font-size:.82rem">${verdictB(x)}</td></tr>`).join("")}
       </tbody>
     </table>
     <div class="rr-interp" style="border-left-color:var(--stoj)">
-      <strong>Fortolkning:</strong> Hvis den negative gradient bevares - eller endda styrkes - i undergrupper uden rygning, uden vejtrafikstøj og inden for hver aldersgruppe, er confounding fra disse faktorer usandsynlig som forklaring på det observerede dosis-respons-mønster. <strong>Alder</strong> er især vigtig for kræft- og hjertekarsygdomme, hvor baggrundsincidensen stiger kraftigt med årene.
-      ${gClean.n < 15 ? `<br><span class="status status-warn" style="margin-top:.4rem;display:inline-flex"><svg class="icon" style="margin-right:.3rem"><use href="#i-alert"/></svg>Del linket for at opnå tilstrækkelig statistisk styrke i de justerede undergrupper (mindst 15–20 svar pr. undergruppe anbefales).</span>` : ''}
+      <strong>Fortolkning:</strong> Hvis oddsen for symptomer også falder med afstanden <em>inden for</em> hver undergruppe – blandt aldrigrygere, dem uden vejtrafikstøj og i begge aldersgrupper – kan mønsteret ikke forklares af forskelle i rygning, trafikstøj eller alder mellem zonerne. Mindre grupper giver bredere intervaller; "samme retning, men usikkert" betyder, at gruppen peger samme vej, men har for få svar til et sikkert resultat. <strong>Alder</strong> er især vigtig for kræft og hjerte-karsygdomme, hvor baggrundsrisikoen stiger kraftigt med årene.
     </div>`;
+  window.__resultStats = { ...(window.__resultStats || {}), subgroups: groups.map(x => ({ label:x.label, n:x.n, g:x.g })) };
 }
 
 // ── Signatursymptomer (specificitet) ─────────────────────────
