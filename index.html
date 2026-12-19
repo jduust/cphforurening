@@ -343,6 +343,44 @@ details.card[open] > summary{margin-bottom:.4rem}
   .forest-track,.forest-axis,.forest-dir{grid-column:1/-1}
   .forest-axisrow .forest-label,.forest-axisrow .forest-val,.forest-caption .forest-label,.forest-caption .forest-val{display:none}
 }
+/* ── Hvad kan generne betyde på sigt? ─────────────────────── */
+/* Layoutet styres af kortets egen bredde (container queries), ikke vinduets. */
+.lt{display:flex;flex-direction:column;gap:.8rem;container-type:inline-size;container-name:lt}
+.lt-row{display:grid;grid-template-columns:112px minmax(0,1fr);grid-template-areas:"stat flow" "stat ev";gap:.85rem 1.25rem;align-items:start;padding:1.1rem 1.2rem 1.1rem 1.35rem;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);position:relative;overflow:hidden}
+.lt-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.lt-stat{grid-area:stat;align-self:center;display:flex;flex-direction:column;align-items:center;text-align:center;gap:.45rem}
+.lt-donut{--p:0;width:78px;height:78px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p) * 1%),var(--border) 0);display:grid;place-items:center;position:relative;flex-shrink:0}
+.lt-donut::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--surface-2)}
+.lt-donut > span{position:relative;z-index:1;display:flex;align-items:baseline;justify-content:center;font-weight:700;font-size:1.3rem;line-height:1;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
+.lt-donut > span small{font-size:.58em;font-weight:600;margin-left:.06em;color:var(--muted);letter-spacing:0}
+.lt-donut .icon{position:relative;z-index:1}
+.lt-donut.lt-icon{background:var(--border)}.lt-donut.lt-icon .icon{width:26px;height:26px;color:var(--c)}
+.lt-stat-lbl{font-size:.78rem;color:var(--muted);line-height:1.35}
+.lt-flow{grid-area:flow;display:flex;align-items:stretch;gap:.4rem}
+.lt-step{flex:1 1 0;background:var(--white);border:1px solid var(--border);border-radius:9px;padding:.55rem .75rem;font-size:.88rem;line-height:1.35;color:var(--text);display:flex;align-items:center;overflow-wrap:break-word}
+.lt-out{flex-grow:1.35;border-color:var(--c);font-weight:600}
+.lt-arrow{align-self:center;width:16px;height:16px;flex:0 0 16px;background:var(--muted);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat}
+.lt-ev{grid-area:ev;font-size:.84rem;color:var(--muted);line-height:1.5}
+.lt-ev p{margin-top:.3rem}
+.lt-badge{display:inline-block;font-size:.72rem;font-weight:600;padding:.12rem .5rem;border-radius:999px;margin:0 .3rem .2rem 0;border:1px solid transparent}
+.lt-mod{background:var(--emp-bg);color:var(--emp);border-color:var(--ok-line)}
+.lt-low{background:var(--amber-light);color:var(--warn-ink);border-color:var(--warn-line)}
+.lt-vlow{background:var(--surface-2);color:var(--muted);border-color:var(--border-strong)}
+.lt-src{margin:.4rem 0 0 1.1rem;font-size:.82rem;color:var(--muted);line-height:1.6}
+.lt-src li{margin-bottom:.25rem}
+/* Smalt kort: trinene under hinanden med pile nedad */
+@container lt (max-width:620px){
+  .lt-flow{flex-direction:column}
+  .lt-step{flex:none}
+  .lt-arrow{transform:rotate(90deg)}
+}
+/* Meget smalt kort (mobil): tallet øverst i en række, alt andet under */
+@container lt (max-width:440px){
+  .lt-row{grid-template-columns:minmax(0,1fr);grid-template-areas:"stat" "flow" "ev";padding:1rem 1rem 1rem 1.15rem}
+  .lt-stat{flex-direction:row;text-align:left;gap:.85rem;align-self:start}
+  .lt-donut{width:64px;height:64px}.lt-donut::after{inset:7px}.lt-donut > span{font-size:1.1rem}
+  .lt-stat-lbl{font-size:.86rem}
+}
 /* ── Responsivt ───────────────────────────────────────────── */
 @media(max-width:900px){
   .stats-row{grid-template-columns:repeat(3,1fr)}
@@ -1014,6 +1052,85 @@ details.card[open] > summary{margin-bottom:.4rem}
       <span class="leg"><span class="leg-dot" style="background:var(--psyko)"></span>Psykosocialt</span>
     </div>
     <div class="chart-wrap" style="height:280px"><canvas id="c-gen"></canvas></div>
+  </div>
+
+  <!-- ══ Hvad kan generne betyde på sigt? (forskning) ══ -->
+  <div class="card" id="longterm">
+    <div class="card-title">Hvad kan generne betyde på sigt? <span class="analysis-badge">Forskning</span></div>
+    <div class="chart-sub" style="margin-bottom:1.2rem">Studier fra lufthavne i Europa og USA viser, hvordan de gener, beboerne her rapporterer, kan hænge sammen med helbredet på længere sigt. Det er sammenhænge på befolkningsniveau – ikke en forudsigelse for den enkelte.</div>
+
+    <div class="lt">
+      <div class="lt-row" style="--c:var(--stoj)">
+        <div class="lt-stat"><div class="lt-donut" id="lt-d-sovn" style="--p:0"><span id="lt-sovn">–</span></div><div class="lt-stat-lbl">her har søvnproblemer pga. flystøj</div></div>
+        <div class="lt-flow">
+          <div class="lt-step">Afbrudt søvn</div><span class="lt-arrow" aria-hidden="true"></span>
+          <div class="lt-step">Stresshormoner og blodtryk stiger</div><span class="lt-arrow" aria-hidden="true"></span>
+          <div class="lt-step lt-out">Øget risiko for forhøjet blodtryk og hjerte-kar-sygdom</div>
+        </div>
+        <div class="lt-ev"><span class="lt-badge lt-mod">Søvn: moderat evidens</span><span class="lt-badge lt-low">Blodtryk og hjerte: lav – meget lav</span>
+          <p>Nær Heathrow: 21&nbsp;% flere indlæggelser for hjertesygdom i de mest støjbelastede områder. Natlig flystøj: 14&nbsp;% højere odds for forhøjet blodtryk pr. 10 dB.</p></div>
+      </div>
+
+      <div class="lt-row" style="--c:var(--psyko)">
+        <div class="lt-stat"><div class="lt-donut" id="lt-d-psyk" style="--p:0"><span id="lt-psyk">–</span></div><div class="lt-stat-lbl">her oplever stress, uro eller bekymring</div></div>
+        <div class="lt-flow">
+          <div class="lt-step">Vedvarende irritation og bekymring</div><span class="lt-arrow" aria-hidden="true"></span>
+          <div class="lt-step lt-out">Hyppigere angst og depression</div>
+        </div>
+        <div class="lt-ev"><span class="lt-badge lt-vlow">Meget lav evidens</span>
+          <p>Personer, der er stærkt generet af støj, har dobbelt så ofte depression og angst (15.000 tyskere). Om støjen er årsagen, er uafklaret.</p></div>
+      </div>
+
+      <div class="lt-row" style="--c:var(--primary)">
+        <div class="lt-stat"><div class="lt-donut" id="lt-d-hjem" style="--p:0"><span id="lt-hjem">–</span></div><div class="lt-stat-lbl">her har seriøst overvejet at flytte</div></div>
+        <div class="lt-flow">
+          <div class="lt-step">Hjemmet er ikke længere et sted at hvile</div><span class="lt-arrow" aria-hidden="true"></span>
+          <div class="lt-step">Bekymring og følelse af manglende kontrol</div><span class="lt-arrow" aria-hidden="true"></span>
+          <div class="lt-step lt-out">Lavere livskvalitet, mere angst</div>
+        </div>
+        <div class="lt-ev"><span class="lt-badge lt-low">Lav – moderat evidens</span>
+          <p>Når støj og forurening gør hjemmet mindre afslappende, følger dårligere trivsel. Stærkt støjgenerede har 55&nbsp;% højere odds for angst (13 studier samlet).</p></div>
+      </div>
+
+      <div class="lt-row" style="--c:var(--luft)">
+        <div class="lt-stat"><div class="lt-donut" id="lt-d-luft" style="--p:0"><span id="lt-luft">–</span></div><div class="lt-stat-lbl">her har gener i øjne, næse eller luftveje</div></div>
+        <div class="lt-flow">
+          <div class="lt-step">Ultrafine partikler fra jetmotorer</div><span class="lt-arrow" aria-hidden="true"></span>
+          <div class="lt-step lt-out">Kortvarigt nedsat lungefunktion og påvirket hjerterytme</div>
+        </div>
+        <div class="lt-ev"><span class="lt-badge lt-vlow">Begrænset evidens</span>
+          <p>Målt hos raske voksne ved Schiphol efter få timers udsættelse. Langtidseffekter er ukendte – et studie af ansatte i Københavns Lufthavn fandt ikke flere hjertetilfælde.</p></div>
+      </div>
+
+      <div class="lt-row" style="--c:var(--emp)">
+        <div class="lt-stat"><div class="lt-donut lt-icon"><svg class="icon"><use href="#i-info"/></svg></div><div class="lt-stat-lbl">Børn – ikke målt i denne undersøgelse</div></div>
+        <div class="lt-flow">
+          <div class="lt-step">Flystøj i hjem og skole</div><span class="lt-arrow" aria-hidden="true"></span>
+          <div class="lt-step lt-out">Langsommere læseudvikling</div>
+        </div>
+        <div class="lt-ev"><span class="lt-badge lt-mod">Moderat evidens</span>
+          <p>1–2 måneders forsinket læsealder for hver 5 dB mere flystøj ved skolen.</p></div>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:1.1rem;font-size:.88rem"><strong>WHO anbefaler</strong> flystøj under <strong>45 dB</strong> i døgnet og under <strong>40 dB</strong> om natten. Evidensstyrkerne for søvn, hjerte, psykisk helbred og børn er WHO's egne vurderinger (2018). For hjemmet og ultrafine partikler er det vores vurdering ud fra antal og type studier – få studier, og mest tværsnitsundersøgelser.</div>
+
+    <details style="margin-top:.8rem">
+      <summary>Kilder</summary>
+      <ul class="lt-src">
+        <li>WHO (2018). <em>Environmental Noise Guidelines for the European Region.</em> <a href="https://iris.who.int/handle/10665/279952" target="_blank" rel="noopener">iris.who.int</a></li>
+        <li>Hansell AL m.fl. (2013). Aircraft noise and cardiovascular disease near Heathrow airport. <em>BMJ</em> 347:f5432. <a href="https://doi.org/10.1136/bmj.f5432" target="_blank" rel="noopener">doi</a></li>
+        <li>Jarup L m.fl. (2008). Hypertension and exposure to noise near airports: the HYENA study. <em>Environ Health Perspect</em> 116:329. <a href="https://doi.org/10.1289/ehp.10775" target="_blank" rel="noopener">doi</a></li>
+        <li>Münzel T m.fl. (2018). Environmental noise and the cardiovascular system. <em>J Am Coll Cardiol</em> 71:688. <a href="https://doi.org/10.1016/j.jacc.2017.12.015" target="_blank" rel="noopener">doi</a></li>
+        <li>Beutel ME m.fl. (2016). Noise annoyance is associated with depression and anxiety in the general population. <em>PLoS One</em> 11:e0155357. <a href="https://doi.org/10.1371/journal.pone.0155357" target="_blank" rel="noopener">doi</a></li>
+        <li>von Lindern E, Hartig T, Lercher P (2016). Traffic-related exposures, constrained restoration, and health in the residential context. <em>Health Place</em> 39:92–100. <a href="https://doi.org/10.1016/j.healthplace.2015.12.003" target="_blank" rel="noopener">doi</a></li>
+        <li>Kroesen M, Molin EJE, van Wee B (2008). Testing a theory of aircraft noise annoyance: a structural equation analysis. <em>J Acoust Soc Am</em> 123:4250–4260. <a href="https://doi.org/10.1121/1.2916589" target="_blank" rel="noopener">doi</a></li>
+        <li>Gong X m.fl. (2022). Association between noise annoyance and mental health outcomes: a systematic review and meta-analysis. <em>Int J Environ Res Public Health</em> 19:2696. <a href="https://doi.org/10.3390/ijerph19052696" target="_blank" rel="noopener">doi</a></li>
+        <li>Lammers A m.fl. (2020). Effects of short-term exposures to ultrafine particles near an airport in healthy subjects. <em>Environ Int</em> 141:105779. <a href="https://doi.org/10.1016/j.envint.2020.105779" target="_blank" rel="noopener">doi</a></li>
+        <li>Møller KL m.fl. (2020). Cardiovascular disease and long-term occupational exposure to ultrafine particles: a cohort study of airport workers. <em>Int J Hyg Environ Health</em> 223:214. <a href="https://doi.org/10.1016/j.ijheh.2019.08.010" target="_blank" rel="noopener">doi</a></li>
+        <li>Stansfeld SA m.fl. (2005). Aircraft and road traffic noise and children's cognition and health (RANCH). <em>Lancet</em> 365:1942. <a href="https://doi.org/10.1016/S0140-6736(05)66660-3" target="_blank" rel="noopener">doi</a></li>
+      </ul>
+    </details>
   </div>
 
   <div class="card">

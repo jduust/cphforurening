@@ -562,7 +562,30 @@ function updateAll(docs) {
     }
   }
 
+  updateLongterm(resDocs);
   console.log('[Results] Alle grafer opdateret');
+}
+
+
+// ── "Hvad kan generne betyde på sigt?": andele fra egne data ──────────
+// Hver respondent tæller én gang pr. gruppe (har mindst én af angivelserne).
+const LT_GROUPS = {
+  sovn: ['Besvær med at falde i søvn pga. flystøj', 'Tidlig opvågning eller afbrudt søvn pga. flystøj', 'Vedvarende træthed som følge af dårlig søvn'],
+  psyk: ['Forhøjet stressniveau eller irritabilitet fra støjbelastning', 'Uro eller angstreaktioner ved kraftige flystøjshændelser', 'Vedvarende bekymring for eget eller families helbred'],
+  hjem: ['Seriøst overvejet at flytte pga. generne fra lufthavnen'],
+  luft: ['Irritation i øjne, næse eller svælg', 'Vedvarende eller tilbagevendende hoste', 'Vejrtrækningsbesvær eller åndenød i hjemmet eller haven', 'Hyppige luftvejsinfektioner (3 eller flere pr. år)', 'Forværring af eksisterende luftvejssygdom'],
+};
+function updateLongterm(resDocs) {
+  const n = resDocs.length;
+  for (const [k, vals] of Object.entries(LT_GROUPS)) {
+    const el = document.getElementById('lt-' + k), ring = document.getElementById('lt-d-' + k);
+    if (!el || !ring) continue;
+    const hit = n ? resDocs.filter(d => uniqueItems(d).some(v => vals.includes(v))).length : 0;
+    const pct = n ? Math.round(hit / n * 100) : null;
+    el.innerHTML = pct == null ? '–' : `${pct}<small>%</small>`;
+    ring.style.setProperty('--p', pct ?? 0);
+    ring.title = n ? `${hit} af ${n} beboere` : '';
+  }
 }
 
 // ── Datalists ─────────────────────────────────────────────────
