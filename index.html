@@ -354,7 +354,7 @@ details.card[open] > summary{margin-bottom:.4rem}
 .lt-donut > span{position:relative;z-index:1;display:flex;align-items:baseline;justify-content:center;font-weight:700;font-size:1.3rem;line-height:1;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
 .lt-donut > span small{font-size:.58em;font-weight:600;margin-left:.06em;color:var(--muted);letter-spacing:0}
 .lt-donut .icon{position:relative;z-index:1}
-.lt-donut.lt-icon{background:var(--border)}.lt-donut.lt-icon .icon{width:26px;height:26px;color:var(--c)}
+.lt-donut.lt-icon{background:var(--border)}.lt-donut.lt-count{background:var(--c)}.lt-donut.lt-count > span{font-size:.9rem;letter-spacing:-.01em}.lt-donut.lt-icon .icon{width:26px;height:26px;color:var(--c)}
 .lt-stat-lbl{font-size:.78rem;color:var(--muted);line-height:1.35}
 .lt-flow{grid-area:flow;display:flex;align-items:stretch;gap:.4rem}
 .lt-step{flex:1 1 0;background:var(--white);border:1px solid var(--border);border-radius:9px;padding:.55rem .75rem;font-size:.88rem;line-height:1.35;color:var(--text);display:flex;align-items:center;overflow-wrap:break-word}
@@ -378,7 +378,7 @@ details.card[open] > summary{margin-bottom:.4rem}
 @container lt (max-width:440px){
   .lt-row{grid-template-columns:minmax(0,1fr);grid-template-areas:"stat" "flow" "ev";padding:1rem 1rem 1rem 1.15rem}
   .lt-stat{flex-direction:row;text-align:left;gap:.85rem;align-self:start}
-  .lt-donut{width:64px;height:64px}.lt-donut::after{inset:7px}.lt-donut > span{font-size:1.1rem}
+  .lt-donut{width:72px;height:72px}.lt-donut::after{inset:7px}.lt-donut > span{font-size:1.15rem}.lt-donut.lt-count > span{font-size:.88rem}
   .lt-stat-lbl{font-size:.86rem}
 }
 /* ── Responsivt ───────────────────────────────────────────── */
@@ -1061,7 +1061,7 @@ details.card[open] > summary{margin-bottom:.4rem}
 
     <div class="lt">
       <div class="lt-row" style="--c:var(--stoj)">
-        <div class="lt-stat"><div class="lt-donut" id="lt-d-sovn" style="--p:0"><span id="lt-sovn">–</span></div><div class="lt-stat-lbl">her har søvnproblemer pga. flystøj</div></div>
+        <div class="lt-stat"><div class="lt-donut" id="lt-d-sovn" style="--p:0"><span id="lt-sovn">–</span></div><div class="lt-stat-lbl">har søvnproblemer pga. flystøj</div></div>
         <div class="lt-flow">
           <div class="lt-step">Afbrudt søvn</div><span class="lt-arrow" aria-hidden="true"></span>
           <div class="lt-step">Stresshormoner og blodtryk stiger</div><span class="lt-arrow" aria-hidden="true"></span>
@@ -1072,7 +1072,7 @@ details.card[open] > summary{margin-bottom:.4rem}
       </div>
 
       <div class="lt-row" style="--c:var(--psyko)">
-        <div class="lt-stat"><div class="lt-donut" id="lt-d-psyk" style="--p:0"><span id="lt-psyk">–</span></div><div class="lt-stat-lbl">her oplever stress, uro eller bekymring</div></div>
+        <div class="lt-stat"><div class="lt-donut" id="lt-d-psyk" style="--p:0"><span id="lt-psyk">–</span></div><div class="lt-stat-lbl">oplever stress, uro eller bekymring</div></div>
         <div class="lt-flow">
           <div class="lt-step">Vedvarende irritation og bekymring</div><span class="lt-arrow" aria-hidden="true"></span>
           <div class="lt-step lt-out">Hyppigere angst og depression</div>
@@ -1082,7 +1082,7 @@ details.card[open] > summary{margin-bottom:.4rem}
       </div>
 
       <div class="lt-row" style="--c:var(--primary)">
-        <div class="lt-stat"><div class="lt-donut" id="lt-d-hjem" style="--p:0"><span id="lt-hjem">–</span></div><div class="lt-stat-lbl">her har seriøst overvejet at flytte</div></div>
+        <div class="lt-stat"><div class="lt-donut" id="lt-d-hjem" style="--p:0"><span id="lt-hjem">–</span></div><div class="lt-stat-lbl">har seriøst overvejet at flytte</div></div>
         <div class="lt-flow">
           <div class="lt-step">Hjemmet er ikke længere et sted at hvile</div><span class="lt-arrow" aria-hidden="true"></span>
           <div class="lt-step">Bekymring og følelse af manglende kontrol</div><span class="lt-arrow" aria-hidden="true"></span>
@@ -1093,7 +1093,7 @@ details.card[open] > summary{margin-bottom:.4rem}
       </div>
 
       <div class="lt-row" style="--c:var(--luft)">
-        <div class="lt-stat"><div class="lt-donut" id="lt-d-luft" style="--p:0"><span id="lt-luft">–</span></div><div class="lt-stat-lbl">her har gener i øjne, næse eller luftveje</div></div>
+        <div class="lt-stat"><div class="lt-donut" id="lt-d-luft" style="--p:0"><span id="lt-luft">–</span></div><div class="lt-stat-lbl">har gener i øjne, næse eller luftveje</div></div>
         <div class="lt-flow">
           <div class="lt-step">Ultrafine partikler fra jetmotorer</div><span class="lt-arrow" aria-hidden="true"></span>
           <div class="lt-step lt-out">Kortvarigt nedsat lungefunktion og påvirket hjerterytme</div>
@@ -1103,7 +1103,7 @@ details.card[open] > summary{margin-bottom:.4rem}
       </div>
 
       <div class="lt-row" style="--c:var(--emp)">
-        <div class="lt-stat"><div class="lt-donut lt-icon"><svg class="icon"><use href="#i-info"/></svg></div><div class="lt-stat-lbl">Børn – ikke målt i denne undersøgelse</div></div>
+        <div class="lt-stat"><div class="lt-donut lt-count" title="33.051 børn på 0–14 år i postnr. 2300, 2770 og 2791 (Danmarks Statistik, 1. januar 2026)"><span>33.000</span></div><div class="lt-stat-lbl">børn under 15 år bor på Amager</div></div>
         <div class="lt-flow">
           <div class="lt-step">Flystøj i hjem og skole</div><span class="lt-arrow" aria-hidden="true"></span>
           <div class="lt-step lt-out">Langsommere læseudvikling</div>
@@ -1128,6 +1128,7 @@ details.card[open] > summary{margin-bottom:.4rem}
         <li>Gong X m.fl. (2022). Association between noise annoyance and mental health outcomes: a systematic review and meta-analysis. <em>Int J Environ Res Public Health</em> 19:2696. <a href="https://doi.org/10.3390/ijerph19052696" target="_blank" rel="noopener">doi</a></li>
         <li>Lammers A m.fl. (2020). Effects of short-term exposures to ultrafine particles near an airport in healthy subjects. <em>Environ Int</em> 141:105779. <a href="https://doi.org/10.1016/j.envint.2020.105779" target="_blank" rel="noopener">doi</a></li>
         <li>Møller KL m.fl. (2020). Cardiovascular disease and long-term occupational exposure to ultrafine particles: a cohort study of airport workers. <em>Int J Hyg Environ Health</em> 223:214. <a href="https://doi.org/10.1016/j.ijheh.2019.08.010" target="_blank" rel="noopener">doi</a></li>
+        <li>Danmarks Statistik, tabel POSTNR1: Befolkningen 1. januar 2026 efter postnummer og alder (0–14 år i 2300, 2770 og 2791: 33.051). <a href="https://www.statistikbanken.dk/POSTNR1" target="_blank" rel="noopener">statistikbanken.dk</a></li>
         <li>Stansfeld SA m.fl. (2005). Aircraft and road traffic noise and children's cognition and health (RANCH). <em>Lancet</em> 365:1942. <a href="https://doi.org/10.1016/S0140-6736(05)66660-3" target="_blank" rel="noopener">doi</a></li>
       </ul>
     </details>
