@@ -3,7 +3,8 @@
 // ════════════════════════════════════════════════════════════
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getFirestore }   from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager }
+  from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { initializeAppCheck, ReCaptchaV3Provider }
   from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app-check.js";
 
@@ -21,7 +22,15 @@ const firebaseConfig = {
 export let db = null;
 try {
   const app = initializeApp(firebaseConfig);
-  db = getFirestore(app);
+  // Lokal cache (IndexedDB): ved gentagne besøg vises de seneste svar med det samme,
+  // mens nye hentes i baggrunden. Falder tilbage til almindelig Firestore, hvis browseren
+  // ikke understøtter det (fx visse private tilstande).
+  try {
+    db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  } catch (e) {
+    console.warn('[Firebase] Lokal cache ikke tilgængelig – bruger almindelig forbindelse:', e.message);
+    db = getFirestore(app);
+  }
 
   // After initializeApp(firebaseConfig):
   initializeAppCheck(app, {

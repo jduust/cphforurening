@@ -1453,11 +1453,40 @@ window.downloadCSV = () => {
 };
 
 
+// ── Indlæsningsstatus (banner øverst i resultatfanen) ─────────
+// Live-data kræver: scripts → reCAPTCHA/App Check-token → Firestore. Det tager typisk 2–3 s;
+// brugeren skal kunne se, at der sker noget – og få en forståelig besked, hvis det fejler.
+function setDataStatus(state, info = {}) {
+  const el = document.getElementById('data-status'), tx = document.getElementById('data-status-text');
+  if (!el || !tx) return;
+  el.className = 'data-status' + (state === 'ready' ? '' : ' is-' + state);
+  const n = info.n != null ? ` (${info.n} svar)` : '';
+  const retry = '<button class="btn-secondary" type="button" onclick="location.reload()">Prøv igen</button>';
+  if (state === 'loading') tx.textContent = 'Henter svar fra databasen …';
+  else if (state === 'cache') tx.textContent = `Viser svarene fra dit sidste besøg${n} – henter de nyeste …`;
+  else if (state === 'slow') tx.innerHTML = 'Det tager længere end normalt at hente svarene. Bruger du VPN, en adblocker eller streng privatlivsbeskyttelse, kan det blokere forbindelsen.<span style="display:block;margin-top:.5rem">' + retry + '</span>';
+  else if (state === 'error') tx.innerHTML = (info.hasData
+      ? '<strong>Kunne ikke hente de nyeste svar</strong> – viser de senest hentede.'
+      : '<strong>Svarene kunne ikke hentes.</strong>')
+    + ' Det skyldes oftest en VPN, en adblocker eller streng privatlivsbeskyttelse, som blokerer databasens sikkerhedstjek. Prøv at genindlæse siden eller åbne den i en anden browser.'
+    + (info.code ? ` <small style="color:var(--muted)">(fejlkode: ${info.code})</small>` : '')
+    + '<span style="display:block;margin-top:.5rem">' + retry + '</span>';
+}
+
 if (db) {
   console.log('[Results] Opretter onSnapshot-lytter…');
-  onSnapshot(query(collection(db,'responses')), snap => {
+  setDataStatus('loading');
+  const slowTimer = setTimeout(() => { if (_latestDocs === null) setDataStatus('slow'); }, 12000);
+  // includeMetadataChanges: så vi også får besked, når gemte (cache) data er bekræftet af serveren.
+  onSnapshot(query(collection(db,'responses')), { includeMetadataChanges: true }, snap => {
+    const fromCache = snap.metadata.fromCache;
     const docs = snap.docs.map(d=>d.data());
-    console.log(`[Results] onSnapshot: ${docs.length} docs (${snap.docChanges().length} ændringer).`);
+    if (fromCache && docs.length === 0) return;          // tom cache ved første besøg – vent på serveren
+    clearTimeout(slowTimer);
+    setDataStatus(fromCache ? 'cache' : 'ready', { n: docs.length });
+    const changed = _latestDocs === null || snap.docChanges().length > 0;
+    console.log(`[Results] onSnapshot: ${docs.length} docs (${snap.docChanges().length} ændringer, ${fromCache ? 'cache' : 'server'}).`);
+    if (!changed) return;                                  // kun metadata ændret – intet at tegne om
     _latestDocs = docs;
     populateDataLists(docs);
     const tab = document.getElementById('tab-results');
@@ -1471,9 +1500,12 @@ if (db) {
       console.log('[Results] Tab skjult - data cached.');
     }
   }, err => {
+    clearTimeout(slowTimer);
     console.error('[Results] ❌ onSnapshot fejl:', err.code, err.message);
+    setDataStatus('error', { code: err.code, hasData: _latestDocs !== null });
   });
 } else {
   _latestDocs = [];
+  setDataStatus('error', { code: 'firebase-init' });
   updateAll([]);
 }

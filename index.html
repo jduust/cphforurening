@@ -7,9 +7,14 @@
 <meta name="theme-color" content="#121d21" media="(prefers-color-scheme: dark)">
 <title>Lufthavnen & dit helbred - Borgerundersøgelse</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
-<script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+<!-- Åbn forbindelser til databasen tidligt (sparer tid før data kan hentes) -->
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://www.google.com">
+<link rel="preconnect" href="https://content-firebaseappcheck.googleapis.com">
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script defer src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
@@ -381,6 +386,21 @@ details.card[open] > summary{margin-bottom:.4rem}
   .lt-donut{width:72px;height:72px}.lt-donut::after{inset:7px}.lt-donut > span{font-size:1.15rem}.lt-donut.lt-count > span{font-size:.88rem}
   .lt-stat-lbl{font-size:.86rem}
 }
+/* ── Indlæsningsstatus for live-data ───────────────────────── */
+.data-status{display:none;position:relative;overflow:hidden;margin-bottom:1rem;border:1px solid var(--primary-line);background:var(--primary-soft);border-radius:var(--r);font-size:.9rem;color:var(--text)}
+.data-status.is-loading,.data-status.is-cache,.data-status.is-slow,.data-status.is-error{display:block}
+.ds-body{display:flex;align-items:flex-start;gap:.65rem;padding:.8rem 1rem;line-height:1.55}
+.ds-body button{margin-left:auto;flex-shrink:0}
+.ds-spin{width:18px;height:18px;flex-shrink:0;margin-top:.1rem;border:2.5px solid var(--primary-line);border-top-color:var(--primary);border-radius:50%;animation:ds-spin .8s linear infinite}
+.ds-bar{height:3px;background:var(--primary-line);overflow:hidden}
+.ds-bar span{display:block;height:100%;width:35%;background:var(--primary);border-radius:3px;animation:ds-slide 1.3s ease-in-out infinite}
+.data-status.is-error{border-color:var(--kronisk);background:var(--kronisk-bg)}
+.data-status.is-error .ds-spin,.data-status.is-error .ds-bar{display:none}
+.data-status.is-error .ds-body::before{content:"!";width:20px;height:20px;flex-shrink:0;border-radius:50%;background:var(--kronisk);color:#fff;font-weight:700;font-size:.8rem;display:grid;place-items:center;margin-top:.1rem}
+.data-status.is-slow{border-color:var(--warn-line);background:var(--amber-light)}
+@keyframes ds-spin{to{transform:rotate(360deg)}}
+@keyframes ds-slide{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
+@media(prefers-reduced-motion:reduce){.ds-spin,.ds-bar span{animation-duration:3s}}
 /* ── Responsivt ───────────────────────────────────────────── */
 @media(max-width:900px){
   .stats-row{grid-template-columns:repeat(3,1fr)}
@@ -863,6 +883,12 @@ details.card[open] > summary{margin-bottom:.4rem}
 
 <!-- ══ RESULTS ══════════════════════════════════════════════════ -->
 <div id="tab-results" class="tab-content">
+
+  <!-- Indlæsningsstatus for live-data (styres af setDataStatus i results.js) -->
+  <div id="data-status" class="data-status is-loading" role="status" aria-live="polite">
+    <div class="ds-bar" aria-hidden="true"><span></span></div>
+    <div class="ds-body"><span class="ds-spin" aria-hidden="true"></span><span id="data-status-text">Henter svar fra databasen …</span></div>
+  </div>
 
   <div class="stats-row">
     <div class="stat-box s0"><div class="stat-num" id="st-total">-</div><div class="stat-lbl">Beboer-besvarelser</div></div>
